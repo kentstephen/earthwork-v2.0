@@ -1,0 +1,21 @@
+[project]
+name = "earthwork-v2-0"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=2.0.1",
+    "obstore>=0.12.1",
+    "olmoearth-pretrain",
+    "pandas>=3.1.2",
+    "planetary-computer>=1.0.0",
+    "pyarrow>=26.0.1",
+    "pyproj>=3.8.0",
+    "pystac-client>=0.9.1",
+    "rasterio>=1.5.2",
+    "requests>=2.34.2",
+    "scikit-learn>=1.9.1",
+    "zarr>=3.4.2",
+]
+
+[tool.uv.sources]
+olmoearth-pretrain = { git = "https://github.com/allenai/olmoearth_pretrain", rev = "f844d952f247b56d73ae7117948e315c8b0ff5d8" }

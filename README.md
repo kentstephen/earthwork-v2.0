@@ -1,0 +1,94 @@
+# earthwork-v2.0
+
+> **Experimental. Developed with Claude (Anthropic's Claude Code).** The code and findings here are research notes
+> from a few small test sites, not a finished or validated product. Expect rough edges and treat every number as
+> provisional.
+
+Can open model weights extend a ground-disturbance ("earthwork") detector past the last year of published satellite
+embeddings?
+
+Published annual embeddings (AlphaEarth, TESSERA, OlmoEarth) stop at 2025. This project runs the open
+[OlmoEarth v1.3 Base](https://huggingface.co/allenai/OlmoEarth-v1_3-Base) weights on a laptop to make embeddings for
+later dates, checks that they match the published
+[OlmoEarth v1.3 embeddings](https://source.coop/olmoearth/olmoearth-v1-3-embeddings) where both exist, and scores
+digging, grading and building between a published year and a self-made later one.
+
+Results so far are in [FINDINGS.md](FINDINGS.md).
+
+## What is here
+
+| File | What it does |
+|---|---|
+| `scripts/provenance.py` | Looks up the exact scenes behind a published embedding window (the dataset's provenance tables). |
+| `scripts/pick.py` | Picks scenes for dates the provenance tables do not cover: twelve 30-day periods ending on a given day. |
+| `scripts/inputs.py` | Builds the model's Sentinel-2 and Sentinel-1 inputs for a small square from windowed remote reads, and reads the published embeddings for the same pixels. |
+| `scripts/landsat_l1.py` | Adds the Landsat Collection 2 Level-1 input from the requester-pays `usgs-landsat` bucket (small windows). |
+| `scripts/landsat_hls.py` | A free stand-in for Landsat made from HLS L30. It lowered agreement with the published embeddings; kept for the record. |
+| `scripts/local_attention.py` | A memory-light version of the model's Searchlight attention so it runs without a CUDA GPU. |
+| `scripts/embed.py` | Runs the model and compares the result with the published embedding. |
+| `scripts/score.py` | Digging score between two embeddings, using `models/olmo_earthwork.json`. |
+| `scripts/look.py` | Side-by-side picture: Sentinel-2 before, after, and the score map. |
+| `scripts/run_site.sh` | One site end to end. |
+| `scripts/smoke.py` | Checks that the model loads and that the local attention matches the package's reference. |
+
+`models/olmo_earthwork.json` is a logistic regression on `[before, after, before*after, (after-before)^2]` of unit
+64-dimensional OlmoEarth vectors, fitted on repeat-lidar digging sites in the US, with a gate on plain change and a
+cutoff of 0.64.
+
+## Running it
+
+Needs [uv](https://docs.astral.sh/uv/), Python 3.12 or newer, and about 20 GB of GPU or unified memory for a
+1.28 km square with all three sensors. Developed on an Apple M3 Max (MPS).
+
+```bash
+uv sync
+
+# the weights (about 785 MB) are not in this repo
+uv run python -c "from huggingface_hub import hf_hub_download as d; [d('allenai/OlmoEarth-v1_3-Base', f, local_dir='data/weights/olmoearth-v1_3-base') for f in ('config.json', 'weights.pth')]"
+
+uv run python scripts/smoke.py 24 cpu both        # local attention vs the reference
+scripts/run_site.sh suzhou 31.3859 120.4283       # 2025 from published scenes, 2026 from picked scenes, scores
+```
+
+Landsat needs AWS credentials for the requester-pays bucket, in a `.env` file that is never committed:
+
+```
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+AWS_REQUEST_PAYER=requester
+```
+
+One site-year is about 130 small window reads. Without credentials, `inputs.py` and `embed.py` still run on
+Sentinel-2 and Sentinel-1 alone, with a looser match to the published embeddings.
+
+Everything downloaded or cached lands in `data/`, which is gitignored.
+
+## Builds on
+
+Earlier projects this one draws its method, labels and comparisons from:
+
+- [aef-earthwork](https://github.com/kentstephen/aef-earthwork): the original detector on AlphaEarth embeddings,
+  taught by repeat-lidar elevation differences, and the abroad site list (Kolwezi, Mobimbi, Xiong'an).
+- [aef-earthwork-web](https://github.com/kentstephen/aef-earthwork-web): the in-browser version.
+- [aef-tessera-earthwork](https://github.com/kentstephen/aef-tessera-earthwork): AlphaEarth compared and combined
+  with TESSERA, and the worldwide lidar sites.
+- [aef-tessera-overture](https://github.com/kentstephen/aef-tessera-overture): where OlmoEarth v1.3 was fitted on the
+  US lidar sites. `models/olmo_earthwork.json` comes from there.
+- [aef-biomass](https://github.com/kentstephen/aef-biomass): land cover, canopy height and biomass heads on the same
+  embeddings, and the finding that the detector cannot tell clearing from digging.
+- [embeddings-wetlands-finder](https://github.com/kentstephen/embeddings-wetlands-finder): wetland and water heads
+  with terrain features.
+
+Outside code read to match the published recipe:
+
+- [allenai/olmoearth_pretrain](https://github.com/allenai/olmoearth_pretrain): the model and its Searchlight
+  inference (`olmoearth_pretrain/nn/searchlight.py`).
+- [allenai/rslearn](https://github.com/allenai/rslearn): how the imagery is mosaicked and normalized for the model.
+
+## Data and model credits
+
+- OlmoEarth v1.3 Base weights and embeddings: Allen Institute for AI, under the OlmoEarth Artifact License. The
+  `olmoearth_pretrain` package is pinned to a specific commit in `pyproject.toml`.
+- Sentinel-2 L2A and Sentinel-1 RTC: Copernicus data, read from Microsoft Planetary Computer.
+- Landsat Collection 2 Level-1: USGS.
+- HLS L30: NASA, read from Microsoft Planetary Computer.
