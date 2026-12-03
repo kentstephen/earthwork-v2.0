@@ -320,6 +320,87 @@ fields in west Fresno County, California (36.59, -120.20). All three sensors, 20
 
 ![Fresno farmland, late 2025, late 2026, and the digging score](results/farm-fresno.png)
 
+### Fewer looks than a year
+
+Can the after-embedding come from a few 30-day periods, or one, and not twelve? `scripts/few_looks.py` remakes the
+after-year embedding from a subset of the twelve periods (the time axis is cut down to the kept periods) and scores
+it against lidar with the published before-year, which is still a full-year embedding. All three sensors. Squares:
+the two lidar squares with digging at Fishers IN and Four Corners FL, and the quiet square at each.
+
+Unchanged ground lit (share of inner pixels lidar calls unchanged):
+
+| after-embedding from | Fishers | Four Corners | Fishers quiet | Four Corners quiet |
+|---|---|---|---|---|
+| published | 5.0% | 4.6% | 0.9% | 0.0% |
+| all 12 periods | 6.1% | 5.9% | 1.1% | 0.0% |
+| last 6 (Jul to Dec) | 10.3% | 18.3% | 2.3% | 0.0% |
+| last 3 (Oct to Dec) | 19.0% | 27.4% | 7.9% | 0.0% |
+| last 1 (Dec) | 100% | 100% | 100% | 100% |
+| 1 in summer (Jul) | 100% | 100% | 100% | 100% |
+| 2 in summer (Jul, Aug) | 100% | 100% | 100% | 100% |
+
+Moved ground found, and AP, at the two squares with digging:
+
+| after-embedding from | Fishers found | Fishers AP | Four Corners found | Four Corners AP |
+|---|---|---|---|---|
+| published | 84.7% | .863 | 53.2% | .964 |
+| all 12 periods | 87.0% | .860 | 58.0% | .963 |
+| last 6 | 91.1% | .859 | 56.0% | .949 |
+| last 3 | 93.6% | .841 | 72.2% | .961 |
+| last 1 (Dec) | 100% | .681 | 100% | .954 |
+| 1 in summer | 100% | .619 | 100% | .971 |
+| 2 in summer | 100% | .621 | 100% | .973 |
+
+- **The "all 12" line reproduces the earlier numbers** (Fishers .860, 87.0%, 6.1%), so the script scores the same
+  way as the lidar check above.
+- **One or two periods against a full-year embedding lights every pixel.** The model runs on one and two periods,
+  but the embedding it gives is far enough from any full-year embedding that the whole square passes the cut, on
+  quiet ground as much as on digging. A single look cannot be compared with a published year as is.
+- **Six and three periods still work, with more false alarms.** Lit unchanged ground roughly doubles at six periods
+  and triples or more at three, on the squares that have digging and at the Fishers quiet square. The Four Corners
+  quiet square stays dark at six and three.
+- **The ordering partly survives a single look.** At Four Corners AP stays at .95 to .97 with one or two periods:
+  digging still scores higher than quiet ground, only everything sits above the cut of .64. At Fishers it falls to
+  .62 to .68. So at Four Corners a different cut might recover a single look; at Fishers it would not get all the
+  way back.
+- Not separated: how many periods from which months. "Last 6" is also "July to December", and "last 3" is also
+  "autumn only".
+
+### Single looks in a series: can they date the digging?
+
+A full-year embedding says that ground changed between two years, not when. `scripts/look_series.py` embeds each
+30-day period of our own 2026 at Suzhou W on its own (1.28 km square) and scores it against the same period a year
+earlier (season cancels) and against the period before it. Both sides are single looks made here, from the sensors
+present on both. By eye, from the monthly Sentinel-2 frames: fields through February 2026, ground cleared by March,
+buildings by May, a finished factory by September.
+
+| 2026 look | by eye | lit vs same month 2025 | lit vs month before |
+|---|---|---|---|
+| Jan | fields | 60% | 51% |
+| Feb | fields | 71% | 63% |
+| Mar | cleared | 72% | 65% |
+| Apr | cleared | 50% | 55% |
+| May | building | 75% | 19% |
+| Jun | cloud | 92% | 70% |
+| Jul | building | 97% | 100% |
+| Aug | cloud | 30% | 98% |
+| Sep | factory | 85% | 39% |
+| Oct | factory | 81% | 8% |
+| Nov | factory | 63% | 32% |
+
+- **It does not date the digging.** Half or more of the square is lit in January and February, when the frames
+  still show fields, and nothing jumps between February and March when the ground was cleared. The lit area is in
+  blotches that do not follow the site.
+- December 2025 made two ways (published scene list and own picks) against itself: 0% lit.
+- Two of the eleven looks are mostly cloud. A single look has no other period to fall back on.
+- The digging model was fitted on full-year embeddings. A one-month embedding may be a different kind of input that
+  it reads badly, which is separate from whether a one-month embedding holds the signal. One site, no quiet control.
+- Under way, not yet reported here: single look against single look on the lidar squares
+  (`scripts/look_vs_look.py`), and a translator from a one-month embedding to the full-year embedding of the same
+  ground, fitted on the published embeddings with no labels (`scripts/translate_looks.py`).
+
+![Suzhou W, single looks through 2026 and their scores](results/look_series_suzhou.png)
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
