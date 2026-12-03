@@ -5,6 +5,7 @@ Labels follow the recipe the model was fitted with: a 10 m pixel is moved when i
 unchanged when under 0.1 m with under 5% of its 2 m cells moved; water flat in both flights is unchanged.
 
 Run: uv run python scripts/lidar_truth.py find <site>     picks a 2.56 km square with the most moved ground
+     uv run python scripts/lidar_truth.py find <site> quiet   the square with the least (saved as <site>-quiet)
      (then inputs.py, landsat_l1.py and embed.py for the name and year it prints)
      uv run python scripts/lidar_truth.py score <site> [tag] [folder]
 """
@@ -120,7 +121,7 @@ def dem_change(url_a, url_b):
     return dz, from_origin(W, N, 2, 2), crs, water
 
 
-def find(site):
+def find(site, pick="most"):
     import inputs
     import provenance
     kind, (lon, lat), p1, p2 = SITES[site]
@@ -140,6 +141,9 @@ def find(site):
     h, w = dz.shape
     mv[full < 0.9] = -1
     mv[:k // 2 + 20], mv[-k // 2 - 20:], mv[:, :k // 2 + 20], mv[:, -k // 2 - 20:] = -1, -1, -1, -1
+    if pick == "quiet":  # rank the other way round: the least moved ground first
+        site += "-quiet"
+        mv = np.where(mv < 0, -1, 1 - mv)
     inv = Transformer.from_crs(crs, 4326, always_xy=True)
     root = inputs.open_published()
     for _ in range(50):
@@ -206,8 +210,9 @@ def score(site, tag=None, name=None):
         s, _ = dig(before, after)
         m = inner & (y >= 0)
         out[label] = s
-        print(f"{label:<32} AP {average_precision_score(y[m], s[m]):.3f}  moved found {(s[inner & (y == 1)] > CUT).mean():6.1%}  "
-              f"unchanged lit {(s[inner & (y == 0)] > CUT).mean():6.1%}  lit that is moved "
+        ap = average_precision_score(y[m], s[m]) if (y[m] == 1).any() and (y[m] == 0).any() else float("nan")
+        print(f"{label:<32} AP {ap:.3f}  moved found {(s[inner & (y == 1)] > CUT).mean():6.1%}  "
+              f"unchanged lit {(s[inner & (y == 0)] > CUT).mean():6.2%} ({int((s[inner & (y == 0)] > CUT).sum())} px)  lit that is moved "
               f"{(y[m & (s > CUT)] == 1).mean() if (m & (s > CUT)).any() else float('nan'):6.1%}")
     a, b = out.values()
     print(f"the two score maps: r {np.corrcoef(a[inner], b[inner])[0, 1]:.3f}; same call at the cut on "

@@ -11,10 +11,13 @@ All times US Eastern. Last updated 2026-12-03.
 - A self-made 2026 embedding, scored against the published 2025 with the existing digging model, lit a site known to
   have been built on in 2026 (Suzhou W) and stayed at zero where nothing changed.
 - Landsat matters for the match. HLS is not a substitute for it.
-- Against lidar at one US site (Fishers, Indiana), the digging score from our own 2023 embedding is as good as the
-  score from the published 2023: average precision .860 against .863.
+- Against lidar at four US sites, the digging score from our own embedding is as good as the score from the
+  published one (Fishers, Indiana: average precision .860 against .863). Picking our own scenes and ending the year
+  a month early, as the 2026 runs do, cost nothing measurable at Fishers.
 - At two African mines the 2026 maps light compact patches on ground that looks reworked, far less than at Suzhou W.
   At a third of the five sites (Xiong'an) our 2025 does not yet match the published one.
+- False alarms against lidar sit almost entirely within 100 m of real digging (rims of dug areas, pads built on
+  without a change in height). Quiet ground away from work is being tested.
 - Not shown yet: accuracy for 2026 itself, small or subtle digs.
 
 ## 1. Why OlmoEarth
@@ -174,8 +177,88 @@ Fishers, Indiana (40.004, -85.996), flights March 2016 and February 2024, embedd
   two embeddings is fair, since both face the same labels.
 - Two of the twelve 2023 Landsat scenes are missing from the USGS catalog but present in the bucket;
   `landsat_l1.py` reads those by path.
-- In progress when this was written: the same check with our own scene picks (calendar periods, and periods ending
-  a month early as the 2026 runs do), and at Four Corners, Mountain Pass and Lakewood Ranch.
+
+### Own scene picks and a year ending a month early
+
+The 2026 runs cannot use the published scene list, and their twelve periods end on December 1. Both were tried on
+Fishers 2023, where lidar exists. Same labels as above:
+
+| After-year embedding | Cosine with published 2023 | Average precision | Moved ground found | Unchanged ground lit | Lit that is moved |
+|---|---|---|---|---|---|
+| Published 2023 | | .863 | 84.7% | 5.0% | 76.9% |
+| Ours, published scene list | .9782 | .860 | 87.0% | 6.1% | 73.5% |
+| Ours, own picks, periods ending 2024-01-01 | .9761 | .859 | 87.8% | 6.7% | 71.9% |
+| Ours, own picks, periods ending 2023-12-01 | .9712 | .860 | 88.3% | 6.6% | 72.3% |
+
+- Both own-pick runs had Landsat in 11 of 12 periods (none found for early January 2023).
+- The embedding moves a little further from the published one at each step, and the score maps agree slightly less
+  (same call on 97.8%, 97.3%, 97.1% of pixels). Average precision against lidar stays within .001.
+- This tests the 2026 recipe on 2023 imagery at one site. It is not a measurement of 2026.
+
+### Three more lidar sites
+
+Published scene list, all three sensors, one 2.56 km square each:
+
+| Site | Years | Moved share of labeled pixels | Cosine with published | Average precision, published / ours | Moved ground found | Unchanged ground lit | Same call |
+|---|---|---|---|---|---|---|---|
+| Four Corners, Florida (mine) | 2018 to 2024 | 76% | .9898 | .964 / .963 | 53.2% / 58.0% | 4.6% / 5.9% | 95.4% |
+| Mountain Pass, California (mine) | 2019 to 2025 | 34% | .9815 | .741 / .764 | 38.2% / 47.3% | 9.8% / 11.2% | 95.1% |
+| Lakewood Ranch, Florida (building) | 2018 to 2024 | 87% | .9855 | .959 / .959 | 94.5% / 95.5% | 26.1% / 28.1% | 97.9% |
+
+- At all four sites the score from our embedding is as good as the score from the published one. Mountain Pass is
+  the only gap over .005, in our favor; one site is not enough to call that an improvement.
+- Our embedding consistently lights slightly more: a few points more moved ground and one to two points more
+  unchanged ground.
+- Average precision is not comparable across sites. Where most labeled pixels are moved (Four Corners, Lakewood
+  Ranch) it is high whatever the embedding does. Lakewood Ranch has only 6,368 unchanged pixels in the square.
+- The flights do not line up with the embedding years. At the Florida sites the first flight runs to January 2020
+  and the second is three months past the end of 2024; at Mountain Pass the second flight spans April 2024 to
+  September 2025. Ground moved in those gaps is mislabeled for both embeddings alike.
+- Mountain Pass 2025 matches the published 2025 at .9815 only, so a 2025 run does not always reach .999. The cause
+  is not known.
+- Whether these three sites were among those the model was fitted on was not checked here.
+
+### What the false alarms are
+
+Pixels lit by the score from our embedding where lidar says the ground did not move, mapped at the four sites
+(Fishers with our own scene picks):
+
+| Site | False-alarm pixels | Within 30 m of moved ground | Within 100 m |
+|---|---|---|---|
+| Fishers | 1,791 | 52% | 95% |
+| Four Corners | 267 | 64% | 99% |
+| Mountain Pass | 1,328 | 55% | 93% |
+| Lakewood Ranch | 1,203 | 92% | 100% |
+
+- Most are the rim of real digging: the lit area runs a pixel or a few past the edge lidar draws.
+- At Fishers some are lots and pads inside the construction zone: cleared, paved or built on with the ground height
+  unchanged.
+- At Mountain Pass one cluster sits on the rock piles beside the pit. Reworked rock with little height change, or
+  digging after the lidar flight; not told apart.
+- At Lakewood Ranch they are thin strips along streets and lot edges inside a regraded subdivision.
+- None of these squares shows false alarms on farmland, forest or wetland away from work, but the squares were
+  picked for digging and hold little such ground.
+
+![Fishers: digging found, missed, and false alarms](results/fp_fishers-in.png)
+
+![Mountain Pass: digging found, missed, and false alarms](results/fp_mountain-pass-ca.png)
+
+In the pictures dark blue is digging found, light blue digging missed, yellow a false alarm.
+
+Unchanged ground more than 100 m from any moved ground, share lit:
+
+| Site | Pixels | Published | Ours |
+|---|---|---|---|
+| Fishers | 15,179 | 0.27% | 0.58% |
+| Four Corners | 1,550 | 0.00% | 0.19% |
+| Mountain Pass | 2,720 | 2.94% | 3.24% |
+| Lakewood Ranch | 325 | 0.00% | 0.00% |
+
+At Fishers none of the 4,983 unchanged pixels more than 300 m from moved ground is lit, by either embedding.
+
+In progress when this was written: at each of the four sites, the 2.56 km square with the least moved ground
+(`lidar_truth.py find <site> quiet`), scored against lidar and then with our own 2026 against the published 2025
+(`scripts/run_quiet.sh`).
 
 ## 8. Open problems
 
@@ -189,7 +272,9 @@ Fishers, Indiana (40.004, -85.996), flights March 2016 and February 2024, embedd
   a published year. Candidates for a direct check: repeat ICESat-2 passes into 2026, and lidar reflights flown in
   2026.
 - **Trailing year and own scene picks.** The 2026 embedding uses the twelve periods ending 2026-12-01, not a calendar
-  year, and scenes we picked. What either adds on its own is being measured against lidar at Fishers.
+  year, and scenes we picked. Neither cost anything measurable against lidar at Fishers (section 7); that is one site.
+- **Match varies by site.** Cosine with the published embedding ranges from .9999 to .975 across sites and the
+  reason is not known. The digging score has held up wherever lidar could check it.
 - **Small digs.** The 2026 changes tested are one large site and two mines judged by eye.
 - **A lighter path.** Each square needs the full model and three sensors. Not tried: a small student model from raw
   imagery to the score, running the model only where a cheap screen fires, or coarser patch sizes.
