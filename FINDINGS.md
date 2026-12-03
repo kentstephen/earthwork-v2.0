@@ -11,8 +11,11 @@ All times US Eastern. Last updated 2026-12-03.
 - A self-made 2026 embedding, scored against the published 2025 with the existing digging model, lit a site known to
   have been built on in 2026 (Suzhou W) and stayed at zero where nothing changed.
 - Landsat matters for the match. HLS is not a substitute for it.
-- Not shown yet: small or subtle digs, cloudy tropics, mines. Runs for Xiong'an, Kolwezi and Mobimbi were in
-  progress when this was written.
+- Against lidar at one US site (Fishers, Indiana), the digging score from our own 2023 embedding is as good as the
+  score from the published 2023: average precision .860 against .863.
+- At two African mines the 2026 maps light compact patches on ground that looks reworked, far less than at Suzhou W.
+  At a third of the five sites (Xiong'an) our 2025 does not yet match the published one.
+- Not shown yet: accuracy for 2026 itself, small or subtle digs.
 
 ## 1. Why OlmoEarth
 
@@ -85,6 +88,11 @@ Digging score (cutoff .64) between the published 2025 and our own 2025, where no
 | Goodyear | Sentinel-2 + Sentinel-1 | 0.0% |
 | Suzhou W | Sentinel-2 + Sentinel-1 | 0.0% |
 | Suzhou W | all three | 0.0% (mean change .000) |
+| Kolwezi | all three | 0.0% (mean change .001) |
+| Mobimbi | all three | 0.0% (mean change .013) |
+| Xiong'an | all three, 3 of 12 Sentinel-2 periods | 0.0% (mean change .023) |
+
+The null stays at zero even where the embedding match is looser (Mobimbi .987, Xiong'an .976; see section 6).
 
 With only two sensors, pairs that span real change agree with the published pairs but light somewhat more ground: at
 Goodyear, published 2023 to published 2025 lit 20.3% and published 2023 to ours lit 24.9% (r .958, 80% overlap of
@@ -113,22 +121,80 @@ individual buildings and yards. The surrounding fields stay at zero in both.
 The scene picker, checked at Goodyear 2025 against the published scene list, chose the same first Sentinel-2 scene
 in 10 of 12 periods and the same Sentinel-1 scene in 12 of 12.
 
-## 6. Open problems
+## 6. More sites: two mines and Xiong'an
 
-- **Partly covered squares.** At Xiong'an (39.00, 115.95) a 2.56 km square crosses a Sentinel-2 swath edge: 79% of
-  it has imagery in most periods. `inputs.py` treats a partly filled period as missing, which kept 3 of 12
-  Sentinel-2 periods and gave a cosine of .976 with the published 2025. How the published run fed partly covered
-  mosaics is not confirmed; filling with nodata instead of dropping the period is the first thing to try.
-- **Accuracy for 2026 is not measured.** There is no elevation truth for it yet. The argument so far is that the
-  embeddings equal the published ones, so accuracy measured against lidar on published years should carry over.
-  Candidates for a direct check: repeat ICESat-2 passes into 2026, and lidar reflights flown in 2026.
-- **Trailing year.** The 2026 embedding uses the twelve periods ending 2026-12-01, not a calendar year. Whether that
-  shifts the embedding compared with a calendar-year one has not been tested.
-- **Small digs, cloud, mines.** One large and obvious site is the only known 2026 change tested.
+2.56 km squares, all three sensors, 2025 from the published scene lists and 2026 from our own picks (periods ending
+2026-12-01). Checked by eye against one Sentinel-2 frame per year; there is no elevation truth for 2026.
+
+| Site | Ours 2025 vs published 2025 (cosine, int8 identical) | Published 2025 to ours 2026 lit | Largest published pair lit |
+|---|---|---|---|
+| Kolwezi, DR Congo (-10.74, 25.36) | .9990, 41% | 8.3% | 4.0% (2023 to 2025) |
+| Mobimbi, Sierra Leone (7.745, -12.365) | .9866, 6% | 1.6% | 3.0% (2023 to 2025) |
+| Xiong'an, China (39.00, 115.95) | .9755, 4% | 16.7% | 55.0% (2023 to 2025) |
+
+- **Kolwezi.** Pairs ending at our 2025 equal the published pairs (2023 to 2025: 3.8% against 4.0%; 2024 to 2025:
+  2.6% against 2.6%). Against 2026 the lit share grows with the span (2025: 8.3%, 2024: 12.5%, 2023: 22.6%). The
+  brightest patch sits where pit benches in the 2025 frame are reworked pale ground in 2026; the unchanged parts of
+  the mine stay dark.
+
+![Kolwezi, late 2025, late 2026, and the digging score](results/kolwezi_2025_2026.png)
+
+- **Mobimbi.** The lit share is no higher than between published years, so the number alone shows nothing. The two
+  lit patches sit where smooth sand and pond in 2025 are broken, worked ground in 2026; forest stays dark, and the
+  patches are not under the cloud in the 2026 frame. The looser 2025 match here (.9866, with every period present)
+  is unexplained. Landsat was found for 11 of 12 periods in 2026.
+
+![Mobimbi, late 2025, late 2026, and the digging score](results/mobimbi_2025_2026.png)
+
+- **Xiong'an.** The lit area follows roads and building plots; lakes and fields stay dark. The 2025 side is not a
+  fair reproduction yet (see section 8).
+
+![Xiong'an, late 2025, late 2026, and the digging score](results/xiongan_2025_2026.png)
+
+## 7. Against lidar
+
+`scripts/lidar_truth.py` rebuilds the truth the model was fitted with: where 3DEP flew the same ground twice, the
+difference of the two 1 m DEMs, a 10 m pixel counted as moved over 0.5 m and unchanged under 0.1 m. It takes the
+2.56 km square with the most moved ground and scores the same before-year twice, once with the published after-year
+and once with our own.
+
+Fishers, Indiana (40.004, -85.996), flights March 2016 and February 2024, embeddings 2017 to 2023, 5,225 moved and
+26,806 unchanged pixels at least 320 m from the edge:
+
+| After-year embedding | Average precision | Moved ground found | Unchanged ground lit | Lit that is moved |
+|---|---|---|---|---|
+| Published 2023 | .863 | 84.7% | 5.0% | 76.9% |
+| Ours 2023, Sentinel-2 + Sentinel-1 | .851 | 84.2% | 5.5% | 74.9% |
+| Ours 2023, all three sensors | .860 | 87.0% | 6.1% | 73.5% |
+
+- The published and three-sensor score maps correlate at .986 and make the same call on 97.8% of pixels.
+- Our 2023 matches the published 2023 at cosine .978 only (the 2025 sites reach .999; the reason is not known), and
+  the score still holds. The digging score tolerates that much mismatch here.
+- Fishers is one of the sites the model was fitted on, so the precision values run high. The comparison between the
+  two embeddings is fair, since both face the same labels.
+- Two of the twelve 2023 Landsat scenes are missing from the USGS catalog but present in the bucket;
+  `landsat_l1.py` reads those by path.
+- In progress when this was written: the same check with our own scene picks (calendar periods, and periods ending
+  a month early as the 2026 runs do), and at Four Corners, Mountain Pass and Lakewood Ranch.
+
+## 8. Open problems
+
+- **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
+  T50SMJ all of it), and in 9 of 12 periods the published scene list names only the partial tile. Dropping those
+  periods gives cosine .9755 with the published 2025; keeping them with nodata in the gap gives .9785 (.9798 in the
+  covered part, .9693 in the gap). Marking only the gap pixels missing is not possible: Searchlight needs whole
+  timesteps. Pixels far from the gap do no better, so coverage is not the whole cause. Not yet tried: a square that
+  sits inside one 20.48 km provenance window, away from the tile edge.
+- **Accuracy for 2026 is not measured.** There is no elevation truth for it yet. The lidar check in section 7 covers
+  a published year. Candidates for a direct check: repeat ICESat-2 passes into 2026, and lidar reflights flown in
+  2026.
+- **Trailing year and own scene picks.** The 2026 embedding uses the twelve periods ending 2026-12-01, not a calendar
+  year, and scenes we picked. What either adds on its own is being measured against lidar at Fishers.
+- **Small digs.** The 2026 changes tested are one large site and two mines judged by eye.
 - **A lighter path.** Each square needs the full model and three sensors. Not tried: a small student model from raw
   imagery to the score, running the model only where a cheap screen fires, or coarser patch sizes.
 
-## 7. Set aside
+## 9. Set aside
 
 - A wetland or water filter built on the 15 m GEM-15 terrain model: wetlands are a small false positive for the
   AlphaEarth detector (about 4% of marsh lit), a water mask had already been tried without gain, and GEM-15's bare

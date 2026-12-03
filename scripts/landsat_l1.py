@@ -28,7 +28,16 @@ READS = [0]
 
 
 def band_paths(url):
-    item = requests.get(url, timeout=60).json()
+    for k in range(5):  # the USGS catalog now and then answers without the item
+        item = requests.get(url, timeout=60).json()
+        if "assets" in item:
+            break
+        if item.get("code") == "NotFound":  # some passes are missing from the catalog but are in the bucket
+            sid = url.rsplit("/", 1)[1]
+            print(f"  {sid} is not in the catalog; reading it by its bucket path", flush=True)
+            base = f"/vsis3/usgs-landsat/collection02/level-1/standard/oli-tirs/{sid[17:21]}/{sid[10:13]}/{sid[13:16]}/{sid}/{sid}"
+            return {b: f"{base}_{b}.TIF" for b in LS_BANDS}
+        time.sleep(3 + 3 * k)
     href = next(a["alternate"]["s3"]["href"] for a in item["assets"].values() if a.get("alternate", {}).get("s3", {}).get("href", "").endswith("_B2.TIF"))
     return {b: href.replace("_B2.TIF", f"_{b}.TIF").replace("s3://", "/vsis3/") for b in LS_BANDS}
 
