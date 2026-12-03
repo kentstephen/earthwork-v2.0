@@ -395,11 +395,184 @@ buildings by May, a finished factory by September.
 - Two of the eleven looks are mostly cloud. A single look has no other period to fall back on.
 - The digging model was fitted on full-year embeddings. A one-month embedding may be a different kind of input that
   it reads badly, which is separate from whether a one-month embedding holds the signal. One site, no quiet control.
-- Under way, not yet reported here: single look against single look on the lidar squares
-  (`scripts/look_vs_look.py`), and a translator from a one-month embedding to the full-year embedding of the same
-  ground, fitted on the published embeddings with no labels (`scripts/translate_looks.py`).
 
 ![Suzhou W, single looks through 2026 and their scores](results/look_series_suzhou.png)
+
+### Short window against the same short window
+
+The few-looks test above compared a short after-embedding with a full-year before-embedding. Here both sides are
+made the same way: `scripts/look_vs_look.py` embeds the same periods of the before-year (2017 at Fishers, 2018 at
+Four Corners) and of the after-year, all three sensors, and scores the pair against lidar. Same four squares.
+
+Unchanged ground lit:
+
+| periods, both sides | Fishers | Four Corners | Fishers quiet | Four Corners quiet |
+|---|---|---|---|---|
+| published full year | 5.0% | 4.6% | 0.9% | 0.0% |
+| all 12, ours | 4.7% | 4.8% | 0.9% | 0.0% |
+| last 6 | 5.8% | 10.0% | 1.7% | 0.03% |
+| last 3 | 7.6% | 32.1% | 2.8% | 0.01% |
+| 3 spread (3rd, 7th, 11th) | 6.3% | 14.5% | 1.7% | 0.3% |
+| 2 in summer | 25.0% | 86.6% | 18.5% | 75.0% |
+| 1 period, lowest to highest of the 12 | 14.5 to 96.8% | 36.2 to 95.7% | 11.5 to 96.1% | 19.4 to 99.9% |
+
+Moved ground found, and AP, at the two squares with digging:
+
+| periods, both sides | Fishers found | Fishers AP | Four Corners found | Four Corners AP |
+|---|---|---|---|---|
+| published full year | 84.7% | .863 | 53.2% | .964 |
+| all 12, ours | 85.0% | .864 | 52.6% | .964 |
+| last 6 | 85.3% | .862 | 43.3% | .922 |
+| last 3 | 86.0% | .847 | 61.6% | .940 |
+| 3 spread | 87.4% | .859 | 53.1% | .944 |
+| 2 in summer | 73.1% | .516 | 79.6% | .914 |
+| 1 period, lowest to highest | 57.1 to 100% | .154 to .595 | 37.8 to 92.7% | .841 to .928 |
+
+- **Both sides made here from all 12 periods match the published pair** on every square, so the script and the
+  before-year inputs are sound.
+- **Three or six periods against the same three or six work.** At Fishers, false alarms are 5.8% and 7.6%, against
+  10.3% and 19.0% when the before side was a published full year. At Four Corners six periods improve (18.3% to
+  10.0%) and the last three do not (27.4% to 32.1%). The quiet squares stay under 3%.
+- **One period against the same period does not work.** No month keeps unchanged ground dark on all four squares;
+  the cleanest single months still light 11 to 36%. Two summer periods fail as well.
+- **At Four Corners the ordering survives a single period** (AP .84 to .93): digging scores above unchanged ground,
+  only nearly everything is above the cut. At Fishers the ordering itself is lost (AP .15 to .60).
+- The Four Corners square with digging has 4,525 unchanged pixels, so its false-alarm shares rest on little ground.
+  Lidar says where ground moved between the flights, not in which month.
+
+### A translator from one month to a full year
+
+The digging model reads full-year embeddings. `scripts/translate_looks.py` fits a map from a one-month embedding to
+the published full-year embedding of the same ground and year. The pairs need no labels: every square-year on disk
+with a published embedding gives twelve. Five maps were tried (none, one shift, a shift per month, one linear map, a
+linear map per month), each fitted with one region held out and scored on that region. 31 square-years, 20 with a
+published target, 11 regions.
+
+Same year, nothing changed (translated single month against the published embedding of the same year; anything lit
+is a false alarm; median of the twelve months, held-out region):
+
+| square | one shift | one linear map |
+|---|---|---|
+| Four Corners quiet (2018, 2024) | 70%, 62% | 3%, 2% |
+| Lakewood Ranch, Lakewood Ranch quiet | 4%, 15% | 5%, 6% |
+| Four Corners with digging (2018, 2024) | 83%, 74% | 61%, 53% |
+| all 14 other square-years | 88 to 100% | 88 to 100% |
+
+Against lidar (translated single month of the after-year against the published before-year, one linear map):
+
+| square | moved found | unchanged lit | mean of last 3 months: found / unchanged lit |
+|---|---|---|---|
+| Four Corners | 81.2% | 19.1% (worst month 26.5%) | 85.4% / 17.0% |
+| Four Corners quiet | none of 9 px | 2.8% (worst 21.6%) | none / 0.08% |
+| Lakewood Ranch | 64.3% | 30.3% (worst 54.4%) | 63.9% / 29.9% |
+| Fishers, Mountain Pass | 100% | 100% | 100% / 100% |
+
+- **Outside Florida the translated month still lights the whole square**, with every map tried. At Suzhou W the
+  2026 months are 97 to 100% lit from December 2025 on, including January and February when the ground was still
+  fields, so it does not date the clearing.
+- **In Florida it partly works**, with Florida held out of the fit: the quiet squares go nearly dark and Four
+  Corners finds 81% of the moved ground from one month, with four times the false alarms of the full year.
+- **How far a single month is from a full year.** Cosine on the 64 dimensions the digging model reads, median of
+  the twelve months: an untranslated month against the published year .12 to .50; translated, region held out,
+  .23 to .68; translated, region in the fit, .38 to .88. Two published years of the same ground are .84 to .97
+  apart. So a linear map closes part of the gap and is still short of year-to-year agreement even on ground it
+  was fitted on. With the region in the fit, Fishers falls from 100% lit to about 26% and Four Corners quiet to 0%.
+- Not tested: a map that takes two or three months at once, a map that is not linear, more squares in the fit, and
+  a digging model refitted on short-window embeddings in place of a translator.
+
+### One snapshot read with the square's own published history
+
+The translator had to guess a full year from one month alone. `scripts/context_looks.py` gives the published
+embedding of an earlier year as context and asks whether the snapshot still fits it. `scripts/history.py` reads all
+published years (2017 to 2025) for the cached squares (109 MB). Four methods, one region held out at a time:
+
+- **group knn**, no training: pixels alike in the published before-year are peers (30 of them, none within 200 m);
+  a pixel is scored by how far its snapshot sits from the mean snapshot of its peers.
+- **group line**, no training: within the square, fit snapshot = line(published before-year) and score the misfit.
+- **head**: a small network on [published before-year, snapshot]. Its answers are the yearly digging model's calls
+  on published pairs of years, plus same-year pairs as "unchanged". 883,200 training pixels, 14.2% changed.
+- **head + hist**: the same with the mean of the last three published years, the pixel's year-to-year movement and
+  its highest earlier yearly digging score.
+
+The two group scores are cut where 1% of same-year pixels are lit in the other regions; the heads at .5.
+
+Nothing changed (snapshot against the published embedding of its own year; share lit, median of the months):
+
+| squares | group knn | group line | head | head + hist |
+|---|---|---|---|---|
+| 16 of 20 square-years | 0 to 4% | 0 to 2% | 0 to 10% | 0 to 11% |
+| Fresno fields | 1% | 2% | 92% | 58% |
+| Xiong'an east, west | 0%, 0% | 0%, 1% | 43%, 63% | 4%, 21% |
+
+Against lidar (one month of the after-year against the published before-year; median of the months). "Ranking" is
+the chance that a moved pixel scores above an unchanged one (.5 is chance):
+
+| square | method | moved found | unchanged lit | ranking | found at 5% false alarms |
+|---|---|---|---|---|---|
+| Fishers | group knn | 1.8% | 0.8% | .63 | 13.0% |
+| Fishers | head | 2.0% | 0.3% | .48 | 14.8% |
+| Four Corners | group knn | 2.5% | 4.2% | .42 | 3.5% |
+| Four Corners | head | 21.4% | 2.0% | .73 | 29.0% |
+| Four Corners | head + hist | 6.7% | 1.4% | .68 | 15.3% |
+| Lakewood Ranch | head | 0.0% | 0.0% | .54 | 15.0% |
+| Mountain Pass | head | 0.3% | 0.0% | .43 | 2.4% |
+
+The published full year finds 84.7% at 5.0% false alarms at Fishers and 53.2% at 4.6% at Four Corners.
+
+Agreement with the yearly model on published pairs (ranking, median of cases): head .83 for years one apart, .74
+for two to four, .68 for five or more; group knn .59, .56, .52; group line about .5.
+
+Suzhou W, 2026 months against published 2025, share lit (our full-year 2026 lights 49% of this part):
+
+| method | Dec | Jan | Feb | Mar | Apr | May | Jun | Aug | Sep | Oct | Nov |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| head | 1% | 0% | 0% | 6% | 24% | 1% | 0% | 6% | 12% | 11% | 13% |
+| head + hist | 0% | 0% | 0% | 5% | 24% | 2% | 0% | 3% | 3% | 3% | 4% |
+| group knn | 0% | 0% | 0% | 1% | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
+
+- **The false alarms are gone.** With the published before-year as context a single month no longer lights
+  unchanged ground: the quiet lidar squares stay at 0 to 10% in every 2026 month, where the translated month lit
+  nearly all of Fishers and Mountain Pass. The exceptions are the heads at Fresno and Xiong'an; the history features cut those without removing them.
+- **So is most of the digging.** No method finds more than a fifth of the moved ground from one month. The two
+  group scores rank moved against unchanged ground at about chance: ground dug together was alike before and is
+  alike after, so the peers move with the pixel.
+- **The head carries a partial signal.** It orders pixels like the yearly model for recent pairs (.83), finds 21%
+  at Four Corners, and at Suzhou W is dark through February and lights in March and April, when the frames show
+  the ground cleared. It then drops in May and June (June is cloud) and never nears the 49% of the full year.
+- The history features lower false alarms in changeable places and lower the ranking on the lidar squares, where
+  the before-year (2017 to 2019) has little or no history before it.
+- Limits: the lidar pairs span six years while most training pairs span one to four; ten regions; the heads learn
+  from the yearly model, so they inherit what it calls digging.
+
+### A three-period window stepped through the year
+
+One month is not needed to find a site: once a place is flagged it can be watched in imagery. So the window is set
+at three periods, the shortest that worked against lidar, and `scripts/window_series.py` steps it one period at a
+time through our own 2026. Each window is scored against the same three periods of an earlier year, both sides made
+here from the same sensors.
+
+Suzhou W, 2026 against 2025 (1.28 km square; by eye fields through February, cleared by March, building by May):
+
+| window | inner square lit | center 160 m lit |
+|---|---|---|
+| Jan to Mar | 19.6% | 12% |
+| Feb to Apr | 60.6% | 79% |
+| Mar to May | 88.1% | 100% |
+| Apr to Jun | 90.7% | 100% |
+| May to Jul | 100.0% | 100% |
+| Jun to Aug | 100.0% | 100% |
+| Jul to Sep | 100.0% | 100% |
+| Aug to Oct | 99.3% | 100% |
+| Sep to Nov | 99.0% | 100% |
+
+- **The score switches on where the clearing starts** and climbs as the windows fill with months after it. All
+  three sensors and three Sentinel-2 looks on both sides in every window. MPS peak 4.9 GB.
+- **From May on the whole square is lit**, fields around the site included, where the full-year 2026 embedding
+  lights 49%. Whether that is false alarm is not known yet.
+- There is no window that ends before the clearing: the 2025 inputs start in January, so the first window that has
+  a match already holds March.
+- Under way, not yet reported here: the same windows on squares where little or nothing changed (two farm squares,
+  two mines, Xiong'an east, the quiet squares at Four Corners and Fishers), `scripts/run_windows.sh`.
 
 ## 8. Open problems
 
