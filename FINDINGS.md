@@ -571,8 +571,43 @@ Suzhou W, 2026 against 2025 (1.28 km square; by eye fields through February, cle
   lights 49%. Whether that is false alarm is not known yet.
 - There is no window that ends before the clearing: the 2025 inputs start in January, so the first window that has
   a match already holds March.
-- Under way, not yet reported here: the same windows on squares where little or nothing changed (two farm squares,
-  two mines, Xiong'an east, the quiet squares at Four Corners and Fishers), `scripts/run_windows.sh`.
+
+The same windows on squares where little or nothing changed (`scripts/run_windows.sh`, `results/run_windows.log`).
+Inner square lit, 2026 against the same season of 2025 (Four Corners quiet against 2024, Fishers quiet against 2023).
+The full-year 2026 embedding lights 0% at Iowa and the two quiet squares, 0 to 2% at Mobimbi, and about 3% at
+Kolwezi, Xiong'an east and Fresno.
+
+| window | Iowa | Four Corners quiet | Fishers quiet | Mobimbi | Kolwezi | Xiong'an east | Fresno |
+|---|---|---|---|---|---|---|---|
+| Jan to Mar | 6.3% | 0.4% | 1.6% | 0.9% | 8.4% | 4.8% | 25.5% |
+| Feb to Apr | 3.4% | 0.4% | 3.7% | 2.0% | 15.5% | 5.3% | 25.4% |
+| Mar to May | 2.5% | 0.7% | 100.0% | 5.5% | 7.2% | 5.1% | 22.7% |
+| Apr to Jun | 2.6% | 0.4% | 100.0% | 13.6% | 11.9% | 12.0% | 20.3% |
+| May to Jul | 1.5% | 0.1% | 100.0% | 100.0% | 17.2% | 14.1% | 16.9% |
+| Jun to Aug | 2.0% | 0.3% | 3.3% | 100.0% | 23.7% | 29.2% | 23.7% |
+| Jul to Sep | 1.2% | 0.5% | 2.2% | 100.0% | 29.2% | 19.7% | 16.0% |
+| Aug to Oct | 3.4% | 0.7% | 2.1% | 7.2% | 54.7% | 12.5% | 23.2% |
+| Sep to Nov | 2.6% | 0.1% | 2.0% | 20.3% | 19.5% | 2.4% | 26.2% |
+
+- **Two squares stay dark all year**: Four Corners quiet under 1%, Iowa 1 to 6% with the center at 0%.
+- **Two squares light completely for exactly three windows in a row** (Fishers quiet, Mobimbi) and are low
+  otherwise. The cause is a sensor missing for one period on one side, not cloud: our 2026 inputs lack Sentinel-1
+  in the period starting 2026-05-05 at Fishers quiet and Landsat in the period starting 2026-07-04 at Mobimbi, and
+  the fully lit windows are exactly the three that hold that period. The other side has all three sensors there, so
+  the two embeddings are not the same kind. Suzhou W has the same gap (no Sentinel-1 in the period starting
+  2026-07-04), which accounts for its three 100.0% windows. Per-period sensor flags and brightness:
+  `results/bad_month_<square>.png`.
+- **Cloud alone does not do this.** Fishers 2023 has a period that is 68% bright cloud and Mobimbi 2025 three
+  periods at 85 to 96%; the windows that hold them and no sensor gap stay at 2 to 20%.
+- **Three squares run well above the full year**: Fresno 16 to 26% in every window (center lit in the first five),
+  Kolwezi 7 to 55%, Xiong'an east 2 to 29%. Kolwezi is a working mine, so some of that may be real; none of the
+  three was checked by eye.
+- So the three-period window is not yet a detector on its own: it holds on two quiet squares, breaks on a single
+  period at two, and gives several times the full-year false alarms on irrigated fields.
+- MPS peak 4.9 to 11.2 GB.
+- Under way, not yet reported here (`scripts/run_next.sh`): the three-period window against the published year
+  before it (`scripts/window_vs_year.py`) on the same squares and Suzhou W; the same-window comparison again with
+  the sensors matched period by period; and the three-period window read with the square's published history.
 
 ## 8. Open problems
 

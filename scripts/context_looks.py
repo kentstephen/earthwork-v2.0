@@ -17,6 +17,9 @@ singles, published years from history.py):
 One region is held out at a time: the heads are fitted without it, and the cut of the two group scores is set on
 same-year pairs of the other regions (1% lit there).
 
+With LOOKS=win3 in the environment the snapshot is a window of three periods (translate_looks.py singles 3) in
+place of one period, and the outputs carry that name (results/context_win3.csv).
+
 Run: uv run python scripts/context_looks.py
 """
 import csv
@@ -28,7 +31,7 @@ import torch
 from embed import deq
 from score import CUT, unit
 from score import score as dig
-from translate_looks import load, region_of, square_years
+from translate_looks import LOOKS, load, region_of, square_years
 
 K, RADIUS = 30, 20          # peers per pixel; peers closer than this many pixels are left out
 PER_CASE = 800              # pixels drawn from each training case
@@ -127,7 +130,7 @@ def train(x, y):
 
 
 def main():
-    squares = [load(n, t) for n, t in square_years() if os.path.exists(f"data/sites/{n}/{t}_singles.npz")]
+    squares = [load(n, t) for n, t in square_years() if os.path.exists(f"data/sites/{n}/{t}_{LOOKS}.npz")]
     for s in squares:
         z = np.load(f"data/sites/{s['name']}/history.npz")
         s["hist"] = {int(y): z["e"][:, :, k] for k, y in enumerate(z["years"])}
@@ -137,7 +140,7 @@ def main():
         f = f"data/sites/{s['name']}/{s['tag']}_emb.npz"
         if s["ours"] and os.path.exists(f):  # the call our own full-year embedding gives, to compare the months with
             from score import ours_of
-            r0, h = int(np.load(f"data/sites/{s['name']}/{s['tag']}_singles.npz")["r0"]), s["e"].shape[0]
+            r0, h = int(np.load(f"data/sites/{s['name']}/{s['tag']}_{LOOKS}.npz")["r0"]), s["e"].shape[0]
             full = ours_of(s["name"], s["tag"])[r0:r0 + h, r0:r0 + h]
             s["ref"] = float((dig(deq(s["hist"][max(y for y in s["hist"] if y < s["year"])]), full)[0] > CUT).mean())
 
@@ -198,10 +201,10 @@ def main():
                 if s["name"] == "suzhou" and c["kind"] == "since":
                     maps[f"{m}|{c['period']}"] = (sc[m] / cut[m]).reshape(h, h).astype(np.float16)
         print(f"  {reg} done", flush=True)
-    np.savez_compressed("data/sites/suzhou/context_maps.npz", **maps)
+    np.savez_compressed(f"data/sites/suzhou/context_maps{'' if LOOKS == 'singles' else '_' + LOOKS}.npz", **maps)
     keys = ["region", "square", "tag", "kind", "before", "period", "method", "lit", "center", "ref", "found", "quiet_lit",
             "auc", "found_at5", "moved_px", "teach_auc", "span"]
-    with open("results/context_looks.csv", "w", newline="") as f:
+    with open(f"results/context_{'looks' if LOOKS == 'singles' else LOOKS}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, keys)
         w.writeheader()
         w.writerows(rows)

@@ -17,7 +17,11 @@ model uses):
   linear        one linear map for all months
   month linear  one linear map per calendar month
 
-Run: uv run python scripts/translate_looks.py singles
+`singles W` embeds windows of W periods instead (each ending at a period, stored at that period's place), cached
+as <tag>_win<W>.npz in the same layout. With the environment variable LOOKS=win<W> the readers here and in
+context_looks.py take those files in place of the single looks.
+
+Run: uv run python scripts/translate_looks.py singles [W]
      uv run python scripts/translate_looks.py fit
 """
 import csv
@@ -35,6 +39,7 @@ from score import score as dig
 SENSORS = ("s2", "s1", "landsat")
 USE = ("sentinel2_l2a", "sentinel1", "landsat")
 EDGE = 32
+LOOKS = os.environ.get("LOOKS", "singles")  # which cached short-look embeddings are read: singles, or win3
 # squares embedded whole (9 crops per period); the rest use their center 128 px
 WHOLE = {"truth-fishers-in", "truth-fishers-in-quiet", "truth-four-corners-fl", "truth-four-corners-fl-quiet"}
 SKIP = {"xiongan", "truth-fishers-in-early"}  # crosses a tile edge; a duplicate of fishers-in
@@ -59,7 +64,7 @@ def square_years():
     return out
 
 
-def singles():
+def singles(w=1):
     import torch
     from olmoearth_pretrain.model_loader import load_model_from_path
 
@@ -70,8 +75,9 @@ def singles():
     todo = square_years()
     todo.sort(key=lambda nt: nt[0] in WHOLE)  # the light ones first
     peak = 0.0
+    kind = "singles" if w == 1 else f"win{w}"
     for name, tag in todo:
-        out = f"data/sites/{name}/{tag}_singles.npz"
+        out = f"data/sites/{name}/{tag}_{kind}.npz"
         if os.path.exists(out):
             continue
         d = dict(np.load(f"data/sites/{name}/{tag}.npz"))
@@ -82,26 +88,29 @@ def singles():
         size = n if r0 == 0 else 128
         e = np.zeros((size - 2 * EDGE, size - 2 * EDGE, len(periods), 128), np.int8)
         ok = np.zeros((len(periods), 3), bool)
-        for i in range(len(periods)):
-            ok[i] = [d[k + "_ok"][i] for k in SENSORS]
-            if not ok[i, 0]:
+        for i in range(w - 1, len(periods)):
+            keep = list(range(i - w + 1, i + 1))
+            # a window counts a sensor only when every one of its periods has it, so "all three" means no gaps
+            ok[i] = [d[k + "_ok"][keep].all() for k in SENSORS]
+            have = [bool(d[k + "_ok"][keep].any()) for k in SENSORS]
+            if not have[0]:
                 continue
             sub = dict(d)
             for k in SENSORS:
-                sub[k], sub[k + "_ok"] = d[k][r0:r0 + size, r0:r0 + size, [i]], d[k + "_ok"][[i]]
-            use = tuple(u for u, o in zip(USE, ok[i]) if o)
-            e[:, :, i] = quantize(embed(enc, sample_of(sub, [periods[i]], "start", "mps", use)))[EDGE:-EDGE, EDGE:-EDGE]
+                sub[k], sub[k + "_ok"] = d[k][r0:r0 + size, r0:r0 + size, keep], d[k + "_ok"][keep]
+            use = tuple(u for u, o in zip(USE, have) if o)
+            e[:, :, i] = quantize(embed(enc, sample_of(sub, [periods[j] for j in keep], "start", "mps", use)))[EDGE:-EDGE, EDGE:-EDGE]
             peak = max(peak, torch.mps.driver_allocated_memory() / 1e9)
             torch.mps.empty_cache()
         np.savez_compressed(out, e=e, ok=ok, periods=json.dumps(periods), r0=r0 + EDGE)
         print(f"{name} {tag}: {e.shape[0]} px inner, periods with all three sensors {int(ok.all(1).sum())} of "
               f"{len(periods)}, mps peak so far {peak:.1f} GB", flush=True)
-    print("== singles done", flush=True)
+    print(f"== {kind} done", flush=True)
 
 
 def load(name, tag):
     """Single-look embeddings and what goes with them, cut to the cached part of the square."""
-    z = np.load(f"data/sites/{name}/{tag}_singles.npz")
+    z = np.load(f"data/sites/{name}/{tag}_{LOOKS}.npz")
     r0, n = int(z["r0"]), z["e"].shape[0]
     cut = lambda a: a[r0:r0 + n, r0:r0 + n]
     d = np.load(f"data/sites/{name}/{tag}.npz")
@@ -228,4 +237,7 @@ def fit():
 
 
 if __name__ == "__main__":
-    {"singles": singles, "fit": fit}[sys.argv[1]]()
+    if sys.argv[1] == "singles":
+        singles(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
+    else:
+        fit()
