@@ -256,9 +256,37 @@ Unchanged ground more than 100 m from any moved ground, share lit:
 
 At Fishers none of the 4,983 unchanged pixels more than 300 m from moved ground is lit, by either embedding.
 
-In progress when this was written: at each of the four sites, the 2.56 km square with the least moved ground
-(`lidar_truth.py find <site> quiet`), scored against lidar and then with our own 2026 against the published 2025
-(`scripts/run_quiet.sh`).
+### Deliberately quiet squares
+
+At each site, the 2.56 km square with the least moved ground (`lidar_truth.py find <site> quiet`,
+`scripts/run_quiet.sh`), three sensors, inner pixels. The squares were chosen by lidar alone, not by land type.
+
+| site | land in the square | moved px | unchanged px | unchanged lit, published | unchanged lit, ours |
+|---|---|---|---|---|---|
+| Fishers IN (2017 -> 2023) | suburb, woods, small airport | 99 | 34,733 | 0.92% (320 px) | 1.06% (367 px) |
+| Four Corners FL (2018 -> 2024) | pasture, scrub, wetland ponds, one bare patch | 9 | 34,081 | 0.00% (0 px) | 0.00% (1 px) |
+| Mountain Pass CA (2019 -> 2025) | bare desert, washes, hills | 5 | 34,309 | 0.00% (0 px) | 0.00% (0 px) |
+| Lakewood Ranch FL (2018 -> 2024) | finished golf-course suburb with ponds | 117 | 32,498 | 0.82% (268 px) | 0.84% (274 px) |
+
+Published and ours make the same call at the cut on 99.7 to 100% of pixels. With so little moved ground, AP and
+"moved found" mean nothing on these squares; the unchanged-lit column is the result.
+
+The same squares with our own 2026 (periods ending 2026-12-01), share of inner pixels lit:
+
+| site | published 2024 -> published 2025 | published 2025 -> ours 2026 | published 2023 -> ours 2026 |
+|---|---|---|---|
+| Fishers IN | 0.3% | 0.0% | 1.2% |
+| Four Corners FL | 0.0% | 0.0% | 0.0% |
+| Mountain Pass CA | 0.0% | 0.0% | 0.0% |
+| Lakewood Ranch FL | 0.0% | 0.0% | 0.0% |
+
+Pictures: `results/quiet_<site>.png`. At Fishers the 2026 map has one bright patch at the bottom edge beside the
+airport, outside the inner pixels, where the October 2026 image shows bare soil that the 2023 image does not; that
+reading is by eye only. The Lakewood Ranch October 2026 image has a cloud in it and nothing lights there. One
+Sentinel-1 period was empty in the Fishers 2026 inputs (11 of 12 used).
+
+Not covered: no square landed on cropland, the lidar says nothing about 2026 itself (flights end 2024 and 2025), and
+four squares is a small sample.
 
 ## 8. Open problems
 
