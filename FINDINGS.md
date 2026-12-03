@@ -17,7 +17,10 @@ All times US Eastern. Last updated 2026-12-03.
 - At two African mines the 2026 maps light compact patches on ground that looks reworked, far less than at Suzhou W.
   At a third of the five sites (Xiong'an) our 2025 does not yet match the published one.
 - False alarms against lidar sit almost entirely within 100 m of real digging (rims of dug areas, pads built on
-  without a change in height). Quiet ground away from work is being tested.
+  without a change in height).
+- Quiet ground stays dark: on the least-moved square at each lidar site (suburb, pasture and wetland, desert) at most
+  1.1% of unchanged ground is lit, and nothing is lit from the published 2025 to our own 2026. Iowa row crops stay
+  dark too. Irrigated fields in Fresno County do not: whole parcels light, with the published embeddings as well.
 - Not shown yet: accuracy for 2026 itself, small or subtle digs.
 
 ## 1. Why OlmoEarth
@@ -285,8 +288,37 @@ airport, outside the inner pixels, where the October 2026 image shows bare soil 
 reading is by eye only. The Lakewood Ranch October 2026 image has a cloud in it and nothing lights there. One
 Sentinel-1 period was empty in the Fishers 2026 inputs (11 of 12 used).
 
-Not covered: no square landed on cropland, the lidar says nothing about 2026 itself (flights end 2024 and 2025), and
-four squares is a small sample.
+Not covered: the lidar says nothing about 2026 itself (flights end 2024 and 2025), and four squares is a small
+sample. None of the four landed on cropland; that is the next part.
+
+### Farmland
+
+Two 2.56 km squares picked as cropland, with no lidar: row crops in central Iowa (42.60, -93.90) and irrigated
+fields in west Fresno County, California (36.59, -120.20). All three sensors, 2025 from the published scene list,
+2026 from our own picks. Share of inner pixels lit:
+
+| pair | Iowa | Fresno |
+|---|---|---|
+| ours 2025 vs published 2025 (cosine, inner) | .9954 | .9885 |
+| published 2025 -> ours 2025 (null) | 0.0% | 0.0% |
+| published 2023 -> published 2024 | 0.0% | 12.2% |
+| published 2024 -> published 2025 | 0.1% | 0.5% |
+| published 2023 -> published 2025 | 0.0% | 14.7% |
+| published 2023 -> ours 2025 | 0.0% | 15.3% |
+| published 2025 -> ours 2026 | 0.0% | 1.7% |
+
+- **Iowa stays dark.** Fields change crop and color between the years and nothing passes the cut. Two fields carry a
+  faint score under it, and one small spot at a farmstead is bright.
+- **Fresno lights in field-shaped blocks**, with the published embeddings as much as with ours, so this is the
+  digging model and not the embedding recipe. Whole parcels pass the cut from 2023 to 2024, and more carry a middle
+  score from 2025 to 2026. What happened in each parcel (orchard removal, replanting, fallowing, leveling) was not
+  checked. The Sentinel-2 frame shown for late 2025 is mostly cloud; the embedding is built from twelve periods, so
+  that one frame is not the cause on its own.
+- One square of each kind: a first reading, not a rate.
+
+![Iowa farmland, late 2025, late 2026, and the digging score](results/farm-iowa.png)
+
+![Fresno farmland, late 2025, late 2026, and the digging score](results/farm-fresno.png)
 
 ## 8. Open problems
 
@@ -294,8 +326,11 @@ four squares is a small sample.
   T50SMJ all of it), and in 9 of 12 periods the published scene list names only the partial tile. Dropping those
   periods gives cosine .9755 with the published 2025; keeping them with nodata in the gap gives .9785 (.9798 in the
   covered part, .9693 in the gap). Marking only the gap pixels missing is not possible: Searchlight needs whole
-  timesteps. Pixels far from the gap do no better, so coverage is not the whole cause. Not yet tried: a square that
-  sits inside one 20.48 km provenance window, away from the tile edge.
+  timesteps. Pixels far from the gap do no better, so coverage is not the whole cause.
+  The square's center is 522 m from the edge of its 20.48 km provenance window, so it also straddles two windows.
+  Two 1.28 km squares, each inside one window, do not close the gap: 1.5 km west (39.00, 115.9327) reaches .9864 and
+  1.5 km east (39.00, 115.9673) .9779. So neither the tile edge nor the window seam is the whole cause, and the
+  cause is still unknown. The null test stays at 0.0% on both, so the looser match does not make false digging.
 - **Accuracy for 2026 is not measured.** There is no elevation truth for it yet. The lidar check in section 7 covers
   a published year. Candidates for a direct check: repeat ICESat-2 passes into 2026, and lidar reflights flown in
   2026.
