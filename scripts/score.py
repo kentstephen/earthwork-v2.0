@@ -1,4 +1,4 @@
-"""Digging score from two OlmoEarth embeddings, with the model fitted on the US lidar sites (published embeddings).
+"""Digging score from two OlmoEarth embeddings, with the v2 model fitted on the US lidar sites (published embeddings).
 
 Compares, at a site: published before -> published after, published before -> ours after, and published -> ours
 for the SAME year (nothing changed, so anything lit there is the cost of making the embedding ourselves).
@@ -13,7 +13,9 @@ import numpy as np
 
 from embed import deq, quantize
 
-M = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "olmo_earthwork.json")))
+# v2 by default (farms, marsh and storm also taught as not digging); EARTHWORK_MODEL=olmo_earthwork for the first model
+M = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models",
+                                os.environ.get("EARTHWORK_MODEL", "olmo_earthwork_v2") + ".json")))
 W, B, (LO, HI), CUT = np.array(M["w"], np.float32), M["b"], M["bounds"], M["cut"]
 
 
