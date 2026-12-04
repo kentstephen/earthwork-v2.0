@@ -855,6 +855,103 @@ gap windows are left out). By the month the window ends, three periods read 18% 
   length.
 - MPS peak 5.1 GB and 9.2 GB while embedding the windows.
 
+### A four-period window that skips cloudy periods
+
+The four-period table once more, with each window built from the latest four periods that are not cloudy
+(`scripts/run_clear.sh`, `window_vs_year.py ... clear`, `results/run_clear.log`). A period counts as cloudy when
+more than 20% of the square is brighter than 2000 in Sentinel-2 blue. Inner square lit, lowest to highest window:
+
+| square | all periods | cloudy periods skipped | periods skipped |
+|---|---|---|---|
+| Iowa | 0 to 4% | 0 to 3% | Dec |
+| Four Corners quiet | 0 to 4% | 0% | Jun, Aug, Sep |
+| Fishers quiet | 0 to 2% | 0 to 2% | Dec, Feb |
+| Mobimbi | 2 to 38% | 2 to 24% | Jul, Aug |
+| Kolwezi | 11 to 70% | 6 to 28% | Feb, Mar |
+| Xiong'an east | 3 to 53% | 3 to 29% | Aug |
+| Fresno | 12 to 30% | 12 to 15% | Dec, Jan, Feb |
+
+- **Skipping cloud takes off the peaks and leaves the floor.** The worst windows go: Kolwezi 70% and 38% (the
+  windows that held February and March), Fresno 30% and 25%, Xiong'an east 44% and 53%, Mobimbi 29 to 38%. What is
+  left is still far above the full year: Fresno 12 to 15% in every window (full year 1.7%), Mobimbi about 20% from
+  the window ending June on (1.6%), Kolwezi 12 to 28% from July on (8.3%), Xiong'an east 17 to 29% in three late
+  windows (3.4%).
+- **Four Corners quiet reads 0.0% in every window.**
+- **The brightness cut mistakes cleared ground for cloud.** At Suzhou W every period from June on counts as
+  cloudy (21 to 100% of the square bright; the bare site itself is bright), so the window stops at February to May.
+  The clearing is still found (center 0% in the window ending March, 84% in April, 100% from May), and nothing
+  after May is read. A cloud screen for this use has to tell bright soil from cloud.
+- MPS peak 9.2 GB (2.56 km squares), 5.1 GB (1.28 km).
+
+### A small network on raw pixels, no embeddings
+
+The lightest design on the list in section 8: nothing is embedded on either side and the model never runs
+(`scripts/raw_head.py`, `results/raw_head.csv`, `results/raw_head.log`; CPU, 4 minutes, 7 GB). For a square with raw
+imagery of two years on disk, each pixel is described by a window of the earlier year and the same window of the
+later year: per band the median over the window's periods, at the pixel and averaged over 50 m, for both years and
+their difference. A three-layer network learns the yearly digging model's call for that pair of years. Lidar is
+used only to score. One region is held out at a time.
+
+Only what was on disk went in: 15 pairs of years on 13 squares in 9 regions. Windows of 1, 3, 4 and 12 periods,
+with Sentinel-2 alone and with all three sensors. No cloud screen.
+
+Against lidar, Sentinel-2 alone, median over the windows of the year (worst window in brackets):
+
+| square | periods | dug ground found | unchanged ground lit |
+|---|---|---|---|
+| Fishers | 1 | 42% | 9% (25%) |
+| Fishers | 3 | 52% | 5% (21%) |
+| Fishers | 4 | 53% | 5% (9%) |
+| Fishers | 12 | 72% | 25% |
+| Fishers | yearly model | 85% | 5% |
+| Four Corners | 1 | 24% | 10% (39%) |
+| Four Corners | 3 | 26% | 9% (48%) |
+| Four Corners | 4 | 28% | 11% (54%) |
+| Four Corners | 12 | 10% | 2% |
+| Four Corners | yearly model | 53% | 5% |
+
+Suzhou W, 2025 to 2026, center 160 m lit by the month the window ends (Sentinel-2 alone):
+
+| periods | Dec | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0% | 3% | 2% | 58% | 88% | 99% | 100% | 94% | 14% | 85% | 94% | 100% |
+| 3 | | | 3% | 63% | 77% | 92% | 100% | 98% | 18% | 60% | 64% | 91% |
+| 4 | | | | 20% | 66% | 79% | 100% | 100% | 100% | 82% | 100% | 100% |
+
+Ground where the yearly model lights little or nothing, share of the inner square lit, lowest to highest window
+(Sentinel-2 alone, four periods; the yearly model's share in brackets):
+
+| square | lit |
+|---|---|
+| Mountain Pass quiet [0%] | 0% |
+| Lakewood Ranch quiet [0%] | 1 to 4% |
+| Fishers quiet 2023 to 2026 [1%] | 0 to 1%, and 85% in the first window |
+| Four Corners quiet 2024 to 2026 [0%] | 1 to 33% |
+| Iowa [0%] | 0 to 36% |
+| Xiong'an east [3%] | 4 to 42% |
+| Xiong'an west [8%] | 6 to 34% |
+| Kolwezi [8%] | 5 to 68% |
+| Fresno [2%] | 13 to 56% |
+| Mobimbi [2%] | 24 to 50% |
+
+- **Raw pixels carry the Suzhou clearing, from one month.** A single period of Sentinel-2 against the same period a
+  year before is dark through February and lights the center from March, the same month the three-period window of
+  embeddings does. The August dip is a fully cloudy period (100% of the square bright).
+- **It finds about half of what the yearly model finds at Fishers at the same false-alarm rate** (53% against 85%
+  at 5%, four periods), and about half at Four Corners with twice the false alarms.
+- **Quiet ground is not quiet.** Outside the desert and one Florida square, every square lights tens of percent in
+  some window, the farms, mines and Xiong'an in most windows. That is worse than any embedding design above on the
+  same squares. The first window at Fishers quiet holds two cloudy periods (97% and 83% bright).
+- **More periods do not fix it.** Four periods are steadier than one on some squares and not on others; twelve
+  periods are not better than four.
+- **All three sensors are not better than Sentinel-2 alone**: steadier on Four Corners quiet (0 to 11% in the
+  2018 to 2024 pair), worse in the windows ending March to May at Xiong'an (64 to 80%) and Iowa, and Mountain Pass quiet lights up to 47% on
+  single periods.
+- What limits the reading: 15 pairs of years is very little to learn from, so a weak result here says too few
+  places before it says raw pixels cannot do it. The network sees one pixel and the 50 m around it and one median
+  per band; no cloud screen, no shapes, no order of the periods. The answers it learned from are the yearly
+  model's, so it cannot be better than that model on the ground the yearly model gets wrong.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
@@ -878,13 +975,16 @@ gap windows are left out). By the month the window ends, three periods read 18% 
   what has been run: (1) the head of section 7 on four-period windows, now run (section 7): no better than on
   three; not tried: (2) a small network that reads the published
   embedding of an earlier year and a few periods of raw Sentinel and Landsat pixels, so the model does not run on
-  the new imagery at all; (3) raw pixels on both sides, no embeddings; (4) a small network as a screen, with the full
+  the new imagery at all; (3) raw pixels on both sides, no embeddings, run on the squares on disk
+  (section 7): it sees the Suzhou W clearing from one month and lights far too much quiet ground; not run with more
+  places to learn from; (4) a small network as a screen, with the full
   model run only where it fires. The answers to train on are free wherever published years exist: the yearly
   digging model on any two published years. A network taught that way inherits the yearly model's errors (the
   irrigated fields at Fresno) unless lidar or hand-marked places correct it, and nothing but a stepped window gives
   the month. Whether raw pixels carry enough without the full model is untested.
 - **Short windows fail on some ground.** Irrigated fields, the two mines and Xiong'an light well above the full
-  year in every short-window design tried, and cloud explains only the worst windows.
+  year in every short-window design tried. Leaving cloudy periods out removes the worst windows and not the rest
+  (section 7).
 
 ## 9. Set aside
 
