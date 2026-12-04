@@ -1099,14 +1099,106 @@ year counts as cloud). Seconds on CPU, files on disk only.
 
 `scripts/sliding_year.py`. The 2025 and 2026 inputs join into 23 periods in a row; each run of 12 is a full year
 with all three sensors, scored against the published 2025 and against our own year ending three periods earlier.
-Center 128 px of Suzhou W, Iowa, Fresno and Kolwezi; about 25 s a year, MPS peak 13.8 GB in the two-year trial.
-The years ending with the periods from 2025-12-06 and 2026-01-05 light 0.0% at Suzhou W. Results to be added.
+Center 128 px of Suzhou W, Iowa, Fresno and Kolwezi; about 25 s a year, 20 min in all, MPS peak 13.8 GB.
 
-### Disturbance alerts as the source of dates (not run)
+Lit share of the inner square against the published 2025 (center 160 m in brackets), by the start date of the
+year's last period:
 
-The OPERA catalog lists alert files over Suzhou W (tile T51RTQ): DIST-ALERT-HLS through 2026-11-30 with
-date-of-disturbance layers for vegetation and for general change, DIST-ALERT-S1 from 2026-01-04 to 2026-02-28 (10
-files), and the yearly DIST-ANN-HLS for 2025. Reading the files needs a NASA Earthdata login; not read yet.
+| last period starts | Suzhou W | Iowa | Fresno | Kolwezi |
+|---|---|---|---|---|
+| 2025-12-06 to 2026-03-06 | 0.0% [0%] | 0.0% | 0.0% [0%] | 0.0% |
+| 2026-04-05 | 0.0% [0%] | 0.0% | 0.3% [0%] | 0.0% |
+| 2026-05-05 | 0.0% [0%] | 0.0% | 17.1% [83%] | 1.7% |
+| 2026-06-04 | 0.0% [0%] | 0.0% | 30.1% [100%] | 3.6% |
+| 2026-07-04 | 0.0% [0%] | 0.0% | 29.2% [100%] | 4.6% |
+| 2026-08-03 | 0.0% [0%] | 0.0% | 22.6% [93%] | 4.7% |
+| 2026-09-02 | 0.9% [0%] | 0.0% | 13.7% [57%] | 5.0% |
+| 2026-10-02 | 23.8% [50%] | 0.0% | 5.1% [19%] | 3.3% |
+| 2026-11-01 | 49.3% [95%] | 0.0% | 3.1% [0%] | 3.4% |
+
+- Suzhou W was cleared by March 2026. The year first lights with the period starting October 2, seven periods
+  later, and reaches the full-year figure (49.3%, center 95%) with the next one. A full year needs about half its
+  periods to show the new state before the digging model fires, so the sliding year dates this site late and gains
+  two to three months on a calendar-year embedding.
+- Fresno, where nothing was dug: the years ending May to August light 17 to 30% and all of the center, then fade to
+  3% by November. A year that ends mid-season is not quiet on irrigated fields. The Suzhou center is dark in those
+  same months, so the two are not told apart by timing alone.
+- Iowa stays at 0.0% in all twelve years. Kolwezi rises to 5% and stays there; its center is dark throughout.
+- Against our own year ending three periods earlier, every year at every square lights 0.0%. At Suzhou W the
+  highest score in that comparison is .61, under the .64 cut: three new periods move the embedding too little for
+  the digging model, so the difference of two overlapping years does not isolate them.
+- Suzhou W had no Sentinel-1 in the period starting 2026-07-04 (11 of 12 radar periods in the years that hold it).
+- One site with a known date; three squares as controls.
+
+`scripts/year_steps.py` reads the same sliding years without the digging model's yes or no (a second run kept the
+embeddings; 21 min, MPS peak 15.4 GB). Movement is 1 - cosine on the 64 dims the digging model uses; its gate
+opens between .069 and .169. Median over the center 160 m / over the rest of the inner square:
+
+| last period starts | Suzhou W vs published | Suzhou W vs ours 3 earlier | Fresno vs published | Iowa vs published | Kolwezi vs published |
+|---|---|---|---|---|---|
+| 2026-03-06 | .014 / .010 | .013 / .009 | .067 / .060 | .025 / .021 | .010 / .010 |
+| 2026-04-05 | .019 / .016 | .015 / .014 | .119 / .081 | .041 / .031 | .015 / .014 |
+| 2026-06-04 | .031 / .033 | .016 / .017 | .190 / .108 | .225 / .175 | .018 / .019 |
+| 2026-08-03 | .055 / .054 | .025 / .019 | .186 / .131 | .264 / .230 | .018 / .020 |
+| 2026-09-02 | .087 / .077 | .052 / .029 | .184 / .142 | .268 / .237 | .020 / .022 |
+| 2026-10-02 | .134 / .106 | .064 / .035 | .186 / .152 | .276 / .239 | .020 / .024 |
+| 2026-11-01 | .166 / .130 | .066 / .044 | .180 / .162 | .273 / .239 | .022 / .027 |
+
+- The spring clearing at Suzhou W hardly moves the yearly embedding. With four cleared periods in the year (ending
+  June) the center has moved .031, the same as the ground around it, under half the gate's lower edge, and less than
+  an Iowa field moves between two ordinary years (.225, which the digging model reads as nothing, probability .01).
+- The center pulls away from its surroundings from the year ending with the September period, in every column;
+  against our own year three periods earlier it reads .052 against .029, then .064 against .035. That is when
+  buildings stand on the site (the radar first look saw the same months). What the yearly model finds here is the
+  built site in the fall, not the cleared ground in the spring.
+- The surroundings at Suzhou W lost their green in spring too, so center against rest is a weak contrast there;
+  the low absolute movement is the firmer reading.
+- Steps of 1 and 6 periods say the same as 3: no step separates the center before September.
+- Fresno's center moves early (.119 by April, .190 by June) with the digging probability at .8, then the
+  probability falls to .2 by November while the movement stays. Iowa moves most of all with the probability at 0.
+
+### Disturbance alerts as the source of dates
+
+`scripts/opera_alerts.py`. NASA's OPERA DIST-HLS maps are made from the same Sentinel-2 and Landsat scenes, at 30 m,
+and carry a date of first disturbance per pixel, in one layer for plant loss and one for any surface change. No
+model runs on our side; the files are free with an Earthdata token and are read in small windows. The alert file
+looks back about a year; yearly maps exist for 2023, 2024 and 2025. A radar version (DIST-ALERT-S1) lists only 10
+files over Suzhou W, from 2026-01-04 to 2026-02-28, and was not read.
+
+The newest alert file (2026-11-30 to 2026-12-02), center 1.28 km of each square, confirmed alerts only:
+
+| square | plant loss, marked | its center half | surface change, marked | months first marked (plant loss) |
+|---|---|---|---|---|
+| Suzhou W | 55.4% | 91.9% | 41.4% | Feb 283 px, Mar 265, Apr 231, May 64, Jul 168 |
+| Iowa | 0.0% | 0.0% | 0.8% | |
+| Kolwezi | 0.8% | 0.2% | 0.5% | |
+| Fresno | 30.7% | 17.6% | 24.7% | Mar 42, Jun 293, Jul 210 |
+
+- Suzhou W: the site is marked and dated to February through April 2026, where the clearing is seen by eye. In the
+  center, a tenth of the marked pixels start by Feb 11, half by Mar 13, three quarters by Apr 26. The surface-change
+  layer starts later (April and July).
+- Fresno: about a third of the square is marked, in June and July, on fields where nothing was dug. The square sits
+  where two tiles overlap and their records differ (30.7% in T10SGF, 36.7% in T11SKA). The yearly digging model
+  lights 1.7% here from 2025 to our 2026.
+- Kolwezi: almost nothing marked, where the yearly digging model lights 8.3% of the 2.56 km square. Not looked into.
+
+Against lidar, using the yearly maps that fall inside the lidar interval, on our 10 m grid, inner pixels, either
+layer confirmed:
+
+| square | maps | moved ground marked | unchanged ground marked | marked that is moved |
+|---|---|---|---|---|
+| Fishers | 2023 | 22.3% | 2.7% | 61.8% |
+| Fishers quiet | 2023 | (99 px) 0% | 0.3% | |
+| Four Corners | 2023, 2024 | 17.0% | 8.6% | 92.1% |
+| Four Corners quiet | 2023, 2024 | (9 px) 0% | 7.0% | |
+
+- The lidar flights are 2016 to 2024 at Fishers and 2018 to 2025 at Four Corners, and the maps start in 2023, so
+  most of the moved ground was dug before any map could mark it. The low share found says nothing about how well a
+  dig is caught in its own year; when each lidar pixel was dug is not known.
+- What the table does show: at Fishers 62% of what the 2023 map marks is moved ground (surface-change layer alone
+  78%, plant-loss layer alone 55%), and quiet ground there stays empty. At Four Corners the plant-loss layer marks
+  7% of a square where the ground did not move (pasture, scrub and wetland).
+- One site with a known date. The maps say that plants or surface changed and when, not that ground was dug.
 
 ## 8. Open problems
 

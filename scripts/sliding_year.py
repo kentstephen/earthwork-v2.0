@@ -6,7 +6,8 @@ with the digging model against the published 2025 embedding, and against our own
 earlier (the two share 12 - STEP periods, so what differs comes from the new ones).
 
 Squares over 128 px are cut to their center 128 px. Prints the lit share of the inner square and of the center
-160 m per year; saves the score maps to data/sites/<name>/sliding_year.npz.
+160 m per year; saves the score maps to data/sites/<name>/sliding_year.npz and the embeddings (int8) to
+data/sites/<name>/sliding_year_emb.npz.
 
 Run: uv run python scripts/sliding_year.py <name> [<name> ...]        SMOKE=1 runs two years only
 """
@@ -61,13 +62,15 @@ def main():
         print(f"== {name}: 12-period years stepped through {periods[0]} to {periods[-1]}")
         print(f"{'last period':<12} {'vs published 2025':>18} {'vs ours ' + str(STEP) + ' earlier':>20}   periods with S2 S1 Landsat",
               flush=True)
-        embs, maps = [], {}
+        embs, maps, raw = [], {}, []
         for m in range(12 if not os.environ.get("SMOKE") else 2):
             keep = list(range(m, m + 12))
             sub = {}
             for k in SENSORS:
                 sub[k], sub[k + "_ok"] = d[k][:, :, keep], d[k + "_ok"][keep]
-            e = deq(quantize(embed(enc, sample_of(sub, [periods[i] for i in keep], "start", "mps", USE))))
+            q = quantize(embed(enc, sample_of(sub, [periods[i] for i in keep], "start", "mps", USE)))
+            raw.append(np.asarray(q))
+            e = deq(q)
             peak = max(peak, torch.mps.driver_allocated_memory() / 1e9)
             torch.mps.empty_cache()
             embs.append(e)
@@ -81,6 +84,8 @@ def main():
             print(f"{periods[keep[-1]]:<12} {lit(s):>18} {own:>20}   "
                   + " ".join(str(int(sub[k + "_ok"].sum())) for k in SENSORS) + f"   {time.time() - t0:.0f} s", flush=True)
         np.savez_compressed(f"data/sites/{name}/sliding_year.npz", **maps)
+        np.savez_compressed(f"data/sites/{name}/sliding_year_emb.npz", emb=np.stack(raw), pub=quantize(pub),
+                            last=np.array(periods[11:11 + len(raw)]))
     print(f"== sliding year done; {time.time() - t0:.0f} s, mps peak {peak:.1f} GB", flush=True)
 
 
