@@ -1532,6 +1532,28 @@ ground: 2018 1%, 2019 19%, 2020 48%, 2021 6%, 2022 12%, 2023 10%, 2024 1%, 2025 
 complex on the year map. DeKalb is not one of the 27 teaching sites, but the v2 model was fitted on Midwest building
 sites like it. The lidar says that ground moved between the flights, not when: the years still need the pictures.
 
+The month, block by block (`scripts/block_months.py dekalb`; 356 passes without snow; 13 blocks of 5 ha or more on
+the year map; series in `results/block_months_dekalb.png`, pictures in `results/block_strip_dekalb_<block>.png`).
+For each block the script gives the last pass it was as green as a growing field and the first pass, with the
+farmland around it green, where it was not and stayed that way for 400 days. The start lies between the two, and
+the pictures narrow it. Read by eye:
+
+| Block | Year on the map | Bracket from greenness | Start seen in the pictures |
+|---|---|---|---|
+| 2020a, 63 ha | 2020 | Sep 26 2019 to Jul 14 2020 | plain bare field through Jun 12 2020, roads and pads on Jun 29 2020 |
+| 2021a, 11 ha (and 2022c, same field) | 2021 | Jul 24 to Aug 6 2021 | standing crop Jul 24 2021, cleared Aug 1, graded Aug 6 |
+| 2023a, 30 ha | 2023 | Oct 10 2022 to Jul 4 2023 | plain bare field through May 3 2023, pad and roads on May 23 2023 |
+| 2019a, 53 ha | 2019 | Jul 15 to Aug 29 2019 | not settled: the field was thin and weedy in July 2019 (the wet spring), worked from early August; grading itself is not seen in the strip, which stops Sep 13 2019. Bare all of 2020 |
+| 2022a, 22 ha | 2022 | Sep 25 2021 to Jul 9 2022 | not looked at yet |
+
+The year on the map is the year the pictures show for the three blocks settled, and the pictures give the start to
+within one to three weeks. The 2020a date fits the public record (ground broken mid 2020). Seven blocks still grow
+a crop every later summer by their greenness (2018a, 2020b, 2020c, 2020d, 2020e, 2022b, 2025a, 80 ha together, the
+largest 2020b at 38 ha, which had no crop in 2020): by this read they are not building sites; not yet checked by
+eye or against the lidar. The script's own guess at the start inside the bracket (the block turning uneven) was
+two to three weeks late at 2020a and 2023a and absent or wrong elsewhere: the pictures decide, not that rule. A
+winter start cannot be told from a bare field by greenness; it shows only when pads and roads appear.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,

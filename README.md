@@ -41,6 +41,7 @@ Results so far are in [FINDINGS.md](FINDINGS.md).
 | `scripts/area_history.py` | Every published year of the embedding for a new square, by its center point. |
 | `scripts/area_lidar.py` | Lidar height change on a square from `area_history.py`, where 3DEP flew it twice. |
 | `scripts/all_passes.py` | Every usable Sentinel-2 pass over a square, year by year, to date digging to the month by the pictures. |
+| `scripts/block_months.py` | The month the ground opens in each block of the year map, from the greenness of every clear pass, with picture strips. |
 | `scripts/neighborhood.py` | A first neighborhood test on the lidar squares, and the shipped score averaged over a neighborhood. |
 | `scripts/smoke.py` | Checks that the model loads and that the local attention matches the package's reference. |
 
