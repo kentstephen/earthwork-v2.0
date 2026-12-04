@@ -4,9 +4,10 @@ downloaded whole). Also reads the published embeddings for the same pixels.
 
 Sentinel-2 L2A (harmonized DN) and Sentinel-1 RTC (decibels) come from Planetary Computer. Landsat is left out here.
 
-Run: uv run python scripts/inputs.py <name> <lat> <lon> <year> [size_px] [end YYYY-MM-DD]
+Run: uv run python scripts/inputs.py <name> <lat> <lon> <year> [size_px] [end YYYY-MM-DD] [period_days]
 With an end date the scenes are picked by pick.py (twelve 30-day periods ending there) instead of read from the
-provenance tables, and the file is tagged <year>p. Writes data/sites/<name>/<tag>.npz (a few MB).
+provenance tables, and the file is tagged <year>p. With period_days other than 30 the twelve periods are that long
+and the tag is <year>d<period_days>. Writes data/sites/<name>/<tag>.npz (a few MB).
 """
 import datetime as dt
 import json
@@ -95,7 +96,8 @@ def main():
     name, lat, lon, year = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4])
     size = int(sys.argv[5]) if len(sys.argv) > 5 else 128
     end = dt.date.fromisoformat(sys.argv[6]) if len(sys.argv) > 6 else None
-    tag = f"{year}p" if end else str(year)
+    days = int(sys.argv[7]) if len(sys.argv) > 7 else 30
+    tag = (f"{year}p" if days == 30 else f"{year}d{days}") if end else str(year)
     t0 = time.time()
     root = open_published()
     z, crs, row0, col0, transform = grid_of(root, lat, lon, size)
@@ -106,8 +108,8 @@ def main():
     meta = {"name": name, "lat": lat, "lon": lon, "year": year, "size": size, "crs": crs, "row0": row0, "col0": col0,
             "transform": list(transform)[:6]}
     if end:
-        sc = pick.scenes(lon, lat, end)
-        meta["end"] = str(end)
+        sc = pick.scenes(lon, lat, end, days)
+        meta["end"], meta["days"] = str(end), days
     else:
         win, sc = provenance.scenes(provenance.connect(), lon, lat, year)
         meta["window"] = win.astype(str).to_dict("records")

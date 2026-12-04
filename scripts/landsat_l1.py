@@ -56,7 +56,7 @@ def main():
     meta = json.loads(str(np.load(f"data/sites/{name}/{tag}.npz")["meta"]))
     size, crs, transform = meta["size"], meta["crs"], Affine(*meta["transform"])
     if "end" in meta:
-        rows = pick.landsat(meta["lon"], meta["lat"], dt.date.fromisoformat(meta["end"]))
+        rows = pick.landsat(meta["lon"], meta["lat"], dt.date.fromisoformat(meta["end"]), meta.get("days", 30))
     else:
         _, sc = provenance.scenes(provenance.connect(), meta["lon"], meta["lat"], year)
         rows = sc[sc.modality == "landsat"]

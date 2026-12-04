@@ -29,6 +29,9 @@ Results so far are in [FINDINGS.md](FINDINGS.md).
 | `scripts/score.py` | Digging score between two embeddings, using `models/olmo_earthwork.json`. |
 | `scripts/look.py` | Side-by-side picture: Sentinel-2 before, after, and the score map. |
 | `scripts/run_site.sh` | One site end to end. |
+| `scripts/month_read.py` | Reads the months out of a full-year run one period at a time, kept only where the yearly digging model lights. |
+| `scripts/month_sharp.py` | Plants a change with a known date and shows which periods the model puts it in. |
+| `scripts/month_fine.py` | The same read and check with periods shorter than 30 days. |
 | `scripts/smoke.py` | Checks that the model loads and that the local attention matches the package's reference. |
 
 `models/olmo_earthwork.json` is a logistic regression on `[before, after, before*after, (after-before)^2]` of unit

@@ -28,9 +28,9 @@ def search(collection, lon, lat, start, stop, query=None, sortby=None):
     return requests.post(SEARCH, json=body, timeout=60).json().get("features", [])
 
 
-def scenes(lon, lat, end):
+def scenes(lon, lat, end, days=30):
     rows = []
-    for start, stop in periods(end):
+    for start, stop in periods(end, days=days):
         s2 = search("sentinel-2-l2a", lon, lat, start, stop, sortby=[{"field": "eo:cloud_cover", "direction": "asc"}])
         s2 = sorted(s2, key=lambda f: f["properties"]["eo:cloud_cover"])
         s1 = search("sentinel-1-rtc", lon, lat, start, stop,
@@ -49,10 +49,10 @@ LANDSAT_SEARCH = "https://landsatlook.usgs.gov/stac-server/search"
 LANDSAT_ITEM = "https://landsatlook.usgs.gov/stac-server/collections/landsat-c2l1/items/{}"
 
 
-def landsat(lon, lat, end):
+def landsat(lon, lat, end, days=30):
     """Landsat 8/9 Collection 2 Level-1 scenes over the point for the same periods, least cloudy first (T1 before RT)."""
     rows = []
-    for start, stop in periods(end):
+    for start, stop in periods(end, days=days):
         body = {"collections": ["landsat-c2l1"], "intersects": {"type": "Point", "coordinates": [lon, lat]},
                 "datetime": f"{start}T00:00:00Z/{stop - dt.timedelta(days=1)}T23:59:59Z", "limit": 100,
                 "query": {"platform": {"in": ["LANDSAT_8", "LANDSAT_9"]}}}

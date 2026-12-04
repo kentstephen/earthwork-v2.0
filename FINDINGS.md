@@ -1,7 +1,7 @@
 # Findings
 
 Experimental notes, developed with Claude. Small test squares at a handful of sites; every number is provisional.
-All times US Eastern. Last updated 2026-12-03.
+All times US Eastern. Last updated 2026-12-04.
 
 ## Summary
 
@@ -21,6 +21,13 @@ All times US Eastern. Last updated 2026-12-03.
 - Quiet ground stays dark: on the least-moved square at each lidar site (suburb, pasture and wetland, desert) at most
   1.1% of unchanged ground is lit, and nothing is lit from the published 2025 to our own 2026. Iowa row crops stay
   dark too. Irrigated fields in Fresno County do not: whole parcels light, with the published embeddings as well.
+- The month of a change is not in the yearly embedding. A few months of bare ground hardly move a year's vector; a
+  12-month year stepped forward a period at a time lit Suzhou W only once buildings stood (section 7).
+- The months are separate inside the model until its last step. Reading that step one period at a time gives a small
+  vector per period from the same weights. A planted change comes back in its own 30-day period, and in its own
+  10-day period when the model is given 10-day periods. On real imagery this dates a change at pixels the yearly
+  model already lit and does not find one by itself; at 10 days the imagery, not the model, is the limit
+  (section 7, last three parts).
 - Not shown yet: accuracy for 2026 itself, small or subtle digs.
 
 ## 1. Why OlmoEarth
@@ -1200,6 +1207,120 @@ layer confirmed:
   7% of a square where the ground did not move (pasture, scrub and wetland).
 - One site with a known date. The maps say that plants or surface changed and when, not that ground was dug.
 
+### Months read out of a full-year run
+
+The yearly embedding is made in the model's last step: a pooler reads every token of a cell's neighborhood (twelve
+periods, three sensors) into one vector per pixel. Until that step the periods are separate. `scripts/month_read.py`
+runs the encoder once on the full year as usual, then runs the pooler again once per period, allowed to read only
+that period's tokens. Each read gives a 128-number vector of the same kind as the yearly embedding, for one period.
+The all-periods read through this path matches the stock path exactly (largest difference 0).
+
+What is kept, per 1.28 km square, both years (the inner tokens are never written):
+
+| Form | Size |
+|---|---|
+| Per-period vectors (int8) only at pixels the yearly model lights | 6.2 MB at Suzhou W (half the square lit), 0.4 MB at Fresno and Kolwezi |
+| Squeezed, every pixel: distance from the same season a year earlier and the digging score of that pair, one byte each per period | 24 bytes a pixel, 0.4 MB |
+| A start period only | 1 byte a pixel |
+
+Cost: about 70 s a square for two years on MPS, 13.3 GB.
+
+Are the periods separate? Mean cosine distance between per-period vectors, 2025, inner square:
+
+| Square | From the next period | From the period six on | From the yearly vector |
+|---|---|---|---|
+| Suzhou W | .075 | .158 | .091 |
+| Iowa row crops | .149 | .298 | .167 |
+| Fresno | .114 | .252 | .144 |
+| Kolwezi | .065 | .175 | .079 |
+
+A period's vector is colored by the year around it. The same days read inside two different years (2025's last
+period and the first period of the year ending 2026-12-01) sit .031 apart at Iowa, .056 at Kolwezi, .067 at Fresno
+and .107 at Suzhou W.
+
+Each 2026 period against the same season of 2025, median distance at pixels the yearly model lights and at the rest:
+
+| 2026 period | Suzhou W lit | rest | Kolwezi lit | rest | Fresno lit | rest | Iowa (none lit) |
+|---|---|---|---|---|---|---|---|
+| 01-05 | .091 | .064 | .157 | .078 | .273 | .295 | .132 |
+| 02-04 | .128 | .071 | .462 | .280 | .186 | .207 | .190 |
+| 03-06 | .228 | .169 | .321 | .183 | .179 | .179 | .214 |
+| 04-05 | .251 | .176 | .310 | .047 | .109 | .236 | .157 |
+| 05-05 | .282 | .210 | .296 | .079 | .116 | .193 | .098 |
+| 06-04 | .343 | .334 | .234 | .060 | .308 | .106 | .345 |
+| 07-04 | .387 | .313 | .232 | .082 | .302 | .098 | .487 |
+| 08-03 | .327 | .297 | .222 | .092 | .340 | .108 | .461 |
+| 09-02 | .442 | .355 | .175 | .078 | .448 | .129 | .433 |
+| 10-02 | .487 | .389 | .214 | .115 | .516 | .141 | .334 |
+| 11-01 | .446 | .309 | .242 | .046 | .350 | .143 | .285 |
+
+Unchanged ground moves a great deal from one year to the same season of the next (weather, cloud, crops), so the
+distance alone does not find anything. The digging model applied to a pair of per-period vectors lights most of
+every square in some period.
+
+A start date from the squeezed form, run as a one-off (not in a script): a pixel starts at the first period where
+its distance is more than .05 above the median of the square's unlit pixels, in that period and the next. The
+threshold was not tuned.
+
+| Square | Lit pixels given a start | Where the starts fall | Unlit pixels the rule also fires on |
+|---|---|---|---|
+| Suzhou W (cleared February to April) | 95% | 21% Jan, 22% Feb, 21% Mar, 15% Apr periods | 43% |
+| Kolwezi | 100% | 72% Jan, 24% Feb | 19% |
+| Fresno | 100% | 93% Jun | 61% |
+| Iowa | none lit | | 53% |
+
+Reading: the rule dates, it does not find. It means something only at pixels the yearly model already picked. At
+Suzhou W the raw greenness rule of an earlier part was sharper (82% of lit pixels in two periods). At Kolwezi
+greenness gave no date for 82% of lit pixels (bare ground); the per-period vectors date all of them, with nothing
+to check the dates against. The lit Kolwezi pixels already differ in January, so that change may predate 2026.
+
+### How sharp in time: a planted change
+
+`scripts/month_sharp.py` takes a square's real 2025 inputs and replaces the center 320 m, in all three sensors, with
+the same pixels' imagery from the first period (January), for one period (2025-07-05) or for that period and every
+later one. Distance between the planted and the real per-period vectors, middle of the patch:
+
+| | Jun | Jul (planted) | Aug | Other periods | Yearly vector |
+|---|---|---|---|---|---|
+| Iowa, one period | .050 | .611 | .028 | .016 to .049 | .153 |
+| Kolwezi, one period | .026 | .122 | .016 | .005 to .016 | .011 |
+
+Planted from July on: Iowa .084 to .244 in the periods before, then .635, .659, .776, .398, .345, .272; Kolwezi
+.043 to .095 before, then .150, .203, .178, .142, .135, .086. Ground at least 320 m from the patch moved 0.000 in
+every period.
+
+A single 30-day period is resolved. A change that lasts leaks into the earlier periods of the same year, and the
+step still falls at the right period. The planted change is blunt (hard-edged, every sensor, summer swapped for
+winter); real changes are subtler.
+
+### Periods of 10 days
+
+`inputs.py` takes a period length; twelve 10-day periods ending 2026-05-05 and 2025-05-05 at Suzhou W (tags
+`2026d10`, `2025d10`). `scripts/month_fine.py` reads them one at a time. Landsat is missing in 2 of 12 periods of
+2026 and 1 of 2025, Sentinel-1 in 1 of 2025.
+
+Planted change at the 10-day step (2025, period starting 03-06): one period, .189 at the planted period and .019 or
+less elsewhere; from then on, .047 to .068 before and .180 to .249 after. The model keeps 10-day periods apart about
+as cleanly as 30-day ones.
+
+Real imagery, 2026 against the same days of 2025, median distance at lit pixels minus unlit:
+
+| 01-05 | 01-15 | 01-25 | 02-04 | 02-14 | 02-24 | 03-06 | 03-16 | 03-26 | 04-05 | 04-15 | 04-25 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| +.051 | +.061 | +.051 | +.064 | +.085 | +.023 | +.113 | +.057 | +.076 | +.086 | +.095 | +.082 |
+
+The gap is flat in January, rises in mid-February and peaks in early March; OPERA dated the clearing a tenth done by
+February 11 and half by March 13. There is no crisp date. Unlit ground alone moves .074 to .389 between the two
+years depending on the period (.389 in the period starting 02-24, both lit and unlit; not looked at, cloud is the
+guess), which is larger than the signal. The limit at this step is the imagery, one pass per period, not the model.
+
+The model reads twelve dated periods of one image per sensor, and a sensor can be empty in a period. Not tried:
+periods placed on the clearest dates instead of fixed bins, radar alone in cloudy periods, more than twelve periods.
+
+Sub-annual embeddings exist elsewhere: Google offers AlphaEarth at custom cadence (Custom Satellite Embeddings, down
+to 5 days), and TerraTorch's OlmoEarth wrapper can stack per-timestep tokens instead of pooling them. A search did
+not turn up the pooler read one period at a time after a full-year encode.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
@@ -1234,6 +1355,11 @@ layer confirmed:
 - **Short windows fail on some ground.** Irrigated fields, the two mines and Xiong'an light well above the full
   year in every short-window design tried. Leaving cloudy periods out removes the worst windows and not the rest
   (section 7).
+
+- **Months inside the year.** The per-period read (section 7) has one site with a known date. Unchanged ground
+  moves as much between years as changed ground does, so it needs the yearly model to say where. Open: cloud
+  screening of periods, comparing a period with its neighbors in the same year instead of with the year before,
+  what the per-period vectors say about seasons on farmland, and a use other than digging.
 
 ## 9. Set aside
 
