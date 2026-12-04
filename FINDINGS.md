@@ -952,6 +952,81 @@ Ground where the yearly model lights little or nothing, share of the inner squar
   per band; no cloud screen, no shapes, no order of the periods. The answers it learned from are the yearly
   model's, so it cannot be better than that model on the ground the yearly model gets wrong.
 
+### The published fingerprint as the before, raw pixels as the now
+
+`scripts/fingerprint_now.py`, results in `results/fingerprint_now.csv`. The model never runs. Per pixel a small
+network reads the published embedding of an earlier year (first 64 dimensions) and a window of raw imagery now
+(per band the median over the window, at the pixel and over 5 x 5 pixels, plus the time of year), and says changed
+or not. It learns from the 15 pairs of years on disk (answers from the yearly digging model) and from 20 same-year
+cases (a year's fingerprint with that year's imagery: nothing changed). One region is held out at a time; lidar
+only scores. Three other inputs are fitted the same way: the raw window alone, the fingerprint alone, and the raw
+windows of both years (the input of the section above). CPU, 9 min, peak 8.4 GB.
+
+Lidar squares, median over the windows of the year (yearly model: Fishers found 84.7% at 5.0%, Four Corners 53.2%
+at 4.6%):
+
+| input | sensors, periods | Fishers found | Fishers unchanged lit (worst) | Fishers ranking | Four Corners found | Four Corners unchanged lit |
+|---|---|---|---|---|---|---|
+| fingerprint + now | S2, 1 | 6.9% | 0.2% (0.8%) | .78 | 0.1% | 0.0% |
+| fingerprint + now | S2, 4 | 23.3% | 0.5% (1.8%) | .84 | 3.2% | 0.4% |
+| fingerprint + now | all three, 1 | 37.7% | 2.2% (4.9%) | .85 | 5.2% | 1.0% |
+| fingerprint + now | all three, 4 | 51.7% | 2.0% (5.9%) | .87 | 3.8% | 0.2% |
+| raw + raw | S2, 4 | 51.9% | 5.1% (12.1%) | .78 | 25.6% | 7.0% |
+| raw + raw | all three, 4 | 55.9% | 4.4% (13.5%) | .80 | 21.8% | 5.0% |
+| now only | S2, 4 | 11.5% | 1.7% (7.7%) | .56 | 3.9% | 5.3% |
+| fingerprint only | S2, 4 | 0.0% | 0.0% | .55 | 0.8% | 0.0% |
+
+Squares with little or no digging in 2026, share lit, median over the windows / worst window:
+
+| input | sensors, periods | Iowa | Fresno | Kolwezi | Mobimbi | Xiong'an-e | Four Corners quiet | Fishers quiet | Mountain Pass quiet |
+|---|---|---|---|---|---|---|---|---|---|
+| fingerprint + now | S2, 4 | 2 / 12% | 0 / 5% | 0 / 0% | 2 / 5% | 3 / 5% | 0 / 0% | 0 / 1% | 0 / 0% |
+| fingerprint + now | all three, 4 | 5 / 17% | 0 / 0% | 0 / 0% | 3 / 6% | 1 / 12% | 0 / 0% | 0 / 3% | 0 / 0% |
+| fingerprint + now | S2, 1 | 0 / 3% | 0 / 0% | 0 / 0% | 3 / 4% | 14 / 20% | 0 / 0% | 0 / 0% | 0 / 0% |
+| raw + raw | S2, 4 | 6 / 38% | 18 / 49% | 11 / 69% | 44 / 55% | 26 / 56% | 5 / 23% | 0 / 76% | 0 / 0% |
+| now only | S2, 4 | 0 / 13% | 5 / 73% | 1 / 47% | 16 / 20% | 12 / 64% | 2 / 24% | 1 / 12% | 11 / 29% |
+
+Suzhou W center, 2025 to 2026p, four periods, windows ending March to November: fingerprint + now with all three
+sensors 4, 52, 34, 28, 29, 3, 6, 2, 2%; with Sentinel-2 alone 0% in every window; raw + raw (Sentinel-2) 18, 71,
+84, 100, 100, 94, 72, 96, 98%.
+
+- **Quiet ground is quiet with the fingerprint as the before.** Fresno, Kolwezi, Mobimbi and Xiong'an-e, which lit
+  tens of percent in every short-window design before this one, light 0 to 5% in the median window. Iowa is the
+  exception at 2 to 5% (worst window 12 to 17%).
+- **It finds much less.** At Fishers half the moved ground with all three sensors and four periods (the yearly
+  model 85%), a quarter with Sentinel-2 alone. At Four Corners almost none. At Suzhou the center lights 52% in the
+  window ending April and fades; with Sentinel-2 alone it never lights.
+- **The ranking at Fishers is .84 to .87**, above raw + raw (.78 to .80), so the order of the scores is better than
+  the share found at the fixed cut of .5 suggests. A different cut was not tried.
+- **Neither half works alone.** The raw window with no before lights quiet ground like raw + raw; the fingerprint
+  alone lights nothing.
+- The same-year cases taught the network that a fingerprint and imagery of the same year mean "nothing"; they are
+  20 of the 35 teaching cases, which may be why it leans to "nothing". Ten regions is too few to say more.
+
+### The published fingerprint as a forecast
+
+`scripts/forecast_now.py`, results in `results/forecast_now.csv`. No digging labels anywhere. A Sentinel-2 picture
+of each pixel for a period is forecast from the published embedding of an earlier year, and the real picture is
+held against it. Two forecasts: a small network (fingerprint + time of year -> twelve bands, taught on the 20
+same-year cases, one region held out), and peers (no training: the median, in the same new picture, of the 30
+pixels of the square whose fingerprints were most alike, those within 200 m left out). Three measures of the miss:
+bare soil index up, NDVI down, mean absolute miss over the bands. A window takes the median miss over its periods;
+the cut is the miss 1% of pixels exceed in the same-year cases of the other regions. CPU, 4 min, peak 6.3 GB.
+
+- **The learned forecast is barely better than no fingerprint on a region it has not seen**: median error .059
+  reflectance, against .073 for the usual picture of that month in the other regions. Ten regions do not teach it
+  what an unseen place looks like.
+- **At the cut, almost nothing lights**, digging included. Fishers found 0 to 20%, Four Corners 0 to 13%, Suzhou
+  center 0 to 7%, across forecasts, measures and window lengths. Quiet squares are near 0 to 3% (Four Corners quiet
+  with the learned forecast up to 21% in late summer).
+- **The ranking says a signal is there at Fishers**: mean absolute miss over four periods ranks the lidar-moved
+  ground at .87 with peers and .83 with the learned forecast; NDVI down .62 and .81; bare soil index .55 and .49
+  (chance). Four Corners: .50 to .76. So the cut, set by the largest misses elsewhere (cloud), is too high, and the
+  bare soil index is the wrong measure: at Suzhou's center it barely moves while NDVI falls from about .6 to 0 and
+  brightness doubles.
+- **Peers cannot see Suzhou**: the whole square was cleared, so a pixel's peers were cleared with it. Peers would
+  have to be drawn from a wider area than the square.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
@@ -973,9 +1048,10 @@ Ground where the yearly model lights little or nothing, share of the inner squar
 - **Small digs.** The 2026 changes tested are one large site and two mines judged by eye.
 - **A lighter path.** Each square needs the full model and three sensors. In order of distance from
   what has been run: (1) the head of section 7 on four-period windows, now run (section 7): no better than on
-  three; not tried: (2) a small network that reads the published
+  three; (2) a small network that reads the published
   embedding of an earlier year and a few periods of raw Sentinel and Landsat pixels, so the model does not run on
-  the new imagery at all; (3) raw pixels on both sides, no embeddings, run on the squares on disk
+  the new imagery at all, now run (section 7): quiet ground stays quiet and about half of what the yearly model
+  finds is found at Fishers, little elsewhere; (3) raw pixels on both sides, no embeddings, run on the squares on disk
   (section 7): it sees the Suzhou W clearing from one month and lights far too much quiet ground; not run with more
   places to learn from; (4) a small network as a screen, with the full
   model run only where it fires. The answers to train on are free wherever published years exist: the yearly
