@@ -1027,6 +1027,27 @@ the cut is the miss 1% of pixels exceed in the same-year cases of the other regi
 - **Peers cannot see Suzhou**: the whole square was cleared, so a pixel's peers were cleared with it. Peers would
   have to be drawn from a wider area than the square.
 
+### Radar: a first look, and radar alone through the weights
+
+Sentinel-1 passes over four squares, counted from the Planetary Computer `sentinel-1-rtc` catalog: Fishers 2 to 3 a
+month in 2023 and 1 to 3 in the twelve months to December 2026 (one month with none), all one ascending track;
+Four Corners 3 to 5 then 4 to 6, two ascending tracks; Suzhou W 3 to 5 in both spans (none in July 2026), two
+ascending tracks; Kolwezi 2 to 3 (descending only) then 3 to 6 (one ascending and one descending track). The inputs
+here keep one scene per period and do not fix the track, so at Kolwezi the two sides of a comparison may differ in
+look direction; not checked.
+
+Raw backscatter, the one scene per period on disk, absolute change in dB from the same period of the earlier year
+(5 x 5 pixel mean): lidar-moved ground changes 3 to 4 dB at Fishers and Four Corners where the rest changes 2 to
+2.5 dB; one period ranks moved over the rest at .62 to .83 at Fishers and .49 to .73 at Four Corners. Over the mean
+of all twelve periods the rest falls to about 1 dB and moved ground stays near 2 dB (ranking .77 to .81 at Fishers,
+.63 to .70 at Four Corners). At Suzhou W the center is no different from the rest from March to July, when optical
+imagery shows the clearing, and changes 6 to 9 dB from September, when buildings stand. Fresno changes about 2 dB a
+period, the level of unchanged ground elsewhere.
+
+`scripts/radar_weights.py` makes embeddings from Sentinel-1 alone for the same periods of an earlier and a later
+year and scores how far they moved against lidar (results in `results/radar_weights.csv` when run). The package's
+tiling for squares over 128 px reads its size from Sentinel-2, so the script tiles by itself.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
