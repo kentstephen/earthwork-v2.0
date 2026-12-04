@@ -37,6 +37,7 @@ Results so far are in [FINDINGS.md](FINDINGS.md).
 | `scripts/export_v2.py` | Writes `models/olmo_earthwork_v2.json`: the shipped recipe with farms, marsh and storm taught as not digging. |
 | `scripts/v2_check.py` | The shipped model and v2 side by side on the squares on disk. |
 | `scripts/area_years.py` | A square read year by year: v2 on every pair of neighboring published years, with the first year each pixel lights. |
+| `scripts/year_pictures.py` | One clear summer Sentinel-2 picture a year for a square, to check the year-by-year read by eye. |
 | `scripts/neighborhood.py` | A first neighborhood test on the lidar squares, and the shipped score averaged over a neighborhood. |
 | `scripts/smoke.py` | Checks that the model loads and that the local attention matches the package's reference. |
 

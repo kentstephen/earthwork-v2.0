@@ -1460,6 +1460,27 @@ First year lit, share of the moved ground that lights at all:
 - Fishers and Four Corners are teaching sites for v2, so the found shares run high. The year of first light is not
   something the model was taught.
 
+### The years checked against a picture a year
+
+`scripts/year_pictures.py` reads one clear mid-summer Sentinel-2 picture a year for a square (the scene with the
+least cloud and shadow in its own mask, June 15 to September 5) and sets them beside the first-year map
+(`results/year_pictures_truth-fishers-in.png`). By eye at Fishers, block by block:
+
+| Block | Model's first year | The pictures |
+|---|---|---|
+| Large block, north | 2021 | Crop field through 2020 (bare in July 2019, green again in 2020); graded with roads cut in August 2021; buildings from 2022 |
+| East edge | 2018 | Green in 2017; bare soil in July 2018; a building by 2019 |
+| West of center | 2023, rim 2024 | Green through 2022; bare in July 2023; built by 2024 |
+| Southwest corner | 2019 | Green in 2018; bare in July 2019 |
+
+- All four blocks carry the year the ground was opened. The north field lying bare for a summer in 2019 did not
+  light; the grading two years later did.
+- A plain rule on the same pictures (first year summer NDVI falls under .35) agrees with the model's year on 52% of
+  lit pixels at Fishers and is two years early on 25%, which is that 2019 bare field. The rule also fires on 40% of
+  pixels the model never lights. It is a weaker judge than the eye and is kept only as a rough number.
+- Pictures were also read for Four Corners, Lakewood Ranch, Mountain Pass and Suzhou W. They have not been gone
+  through by eye. The rule is of no use on desert (Mountain Pass, nothing green to lose).
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
