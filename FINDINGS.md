@@ -1543,16 +1543,76 @@ the pictures narrow it. Read by eye:
 | 2020a, 63 ha | 2020 | Sep 26 2019 to Jul 14 2020 | plain bare field through Jun 12 2020, roads and pads on Jun 29 2020 |
 | 2021a, 11 ha (and 2022c, same field) | 2021 | Jul 24 to Aug 6 2021 | standing crop Jul 24 2021, cleared Aug 1, graded Aug 6 |
 | 2023a, 30 ha | 2023 | Oct 10 2022 to Jul 4 2023 | plain bare field through May 3 2023, pad and roads on May 23 2023 |
-| 2019a, 53 ha | 2019 | Jul 15 to Aug 29 2019 | not settled: the field was thin and weedy in July 2019 (the wet spring), worked from early August; grading itself is not seen in the strip, which stops Sep 13 2019. Bare all of 2020 |
-| 2022a, 22 ha | 2022 | Sep 25 2021 to Jul 9 2022 | not looked at yet |
+| 2019a, 53 ha | 2019 | Jul 15 to Aug 29 2019 | thin weedy field in July 2019 (the wet spring), dark worked ground Sep 13 and 23 2019, pad and haul roads on Sep 26 2019, roof on by Dec 22 2019; a second building beside it from Apr 2020 |
+| 2022a, 22 ha | 2022 | Sep 25 2021 to Jul 9 2022 | standing crop Sep 27 2021, a new road and cleared pads on Nov 21 2021 (no clear pass in between) |
 
-The year on the map is the year the pictures show for the three blocks settled, and the pictures give the start to
-within one to three weeks. The 2020a date fits the public record (ground broken mid 2020). Seven blocks still grow
-a crop every later summer by their greenness (2018a, 2020b, 2020c, 2020d, 2020e, 2022b, 2025a, 80 ha together, the
-largest 2020b at 38 ha, which had no crop in 2020): by this read they are not building sites; not yet checked by
-eye or against the lidar. The script's own guess at the start inside the bracket (the block turning uneven) was
-two to three weeks late at 2020a and 2023a and absent or wrong elsewhere: the pictures decide, not that rule. A
-winter start cannot be told from a bare field by greenness; it shows only when pads and roads appear.
+The year on the map is the year the pictures show for four of the five blocks, and the pictures give the start to
+within one to three weeks (eight weeks at 2022a, where October 2021 has no clear pass). 2022a is the one miss: the
+ground opened in autumn 2021 and the map says 2022. The 2020a date fits the public record (ground broken mid 2020).
+2019a is a different building from the data center, a large roofed shed northwest of it: that is why it lights a
+year before the campus start. An earlier note here called 2019a bare all of 2020; the wider strip
+(`block_months.py dekalb 2019a 2019-06-01 2020-12-31`) shows a pale roof, not soil. The script's own guess at the
+start inside the bracket (the block turning uneven) was two to three weeks late at 2020a and 2023a and absent or
+wrong elsewhere: the pictures decide, not that rule. A winter start cannot be told from a bare field by greenness;
+it shows only when pads and roads appear.
+
+Seven more blocks, 80 ha together, stay green every later summer by their median greenness, which reads as "still
+a field". Checked by eye in one clear midsummer picture a year and against the lidar
+(`results/block_summers_dekalb.png`; the lidar columns are in the script's table):
+
+| Block | Lidar moved, unchanged | What the pictures show | Verdict |
+|---|---|---|---|
+| 2020b, 38 ha | 38%, 30% | the ground around and between two buildings that stand by Aug 2020 and a third by 2022; lawns, basins and leftover field | real, year right; the green is grass and the field left over |
+| 2020e, 6 ha | 44%, 38% | a pale graded patch from Aug 2020 on | real, year right |
+| 2020d, 6 ha | 82%, 6% | crop through Sep 27 2021, worked ground and a new road Nov 21 2021, a pond dug Jun 2022 and full of water by Jul 29 2022 | real digging, map year a year and a half early |
+| 2022b, 6 ha | 21%, 39% | a strip of field beside a building that goes up in 2022; the strip itself stays green | the edge of a real site |
+| 2020c, 8 ha | 9%, 67% | a field through Oct 2024; pads inside it from Apr 2025 | nothing in 2020; ground opens spring 2025 |
+| 2018a, 7 ha | 8%, 87% | a crop field every summer, beside a building already there in 2017 | false alarm |
+| 2025a, 7 ha | 15%, 67% | a crop field every summer through Aug 2025 | false alarm, as far as the pictures go |
+
+So "green every later summer" does not mean "not a building site": a block's median stays green when the block is
+the lawn, basin or margin of a site, or a pond. Two of the seven (14 ha) are plain false alarms, one (8 ha) has
+the wrong year by five, one has it wrong by a year and a half, and three are real ground work in or next to the
+year given. Counting all 13 blocks: 9 hold real ground work in or within a year of the map's year (about 234 of
+the 263 ha), 2 are real but dated wrong, 2 are false. These are one reading of small pictures by one reader, and
+the 2022b and 2025a calls are the least sure.
+
+Block 2020c shows a limit of the map itself: it keeps the FIRST year a pixel lights, so a false light in 2020
+hides the true one in 2025. The 2024 to 2025 pair does light that ground (next part).
+
+Our own 2026 at the south edge of the campus (`scripts/run_site.sh dekalb-south 41.8863 -88.7396 128 2026-12-01`,
+a 1.28 km square centered on block 2020c; then `embed.py dekalb-south 2026p mps` and `scripts/now_picture.py
+dekalb-south`; picture `results/now_dekalb-south.png`). About 3 minutes in all, 25 MB on disk, 264 small Landsat
+window reads; peak 11.3 GB for one sensor set and 17.3 GB when `embed.py` runs all four sets in one go.
+
+No radar here: the published run's scene list for 2025 has no Sentinel-1 at this square, and the catalog of
+terrain-corrected Sentinel-1 holds none over it in 2023 or 2025 and one scene in 2026 (Nov 15). So the published
+2025 and both of our years are Sentinel-2 plus Landsat. Our own 2025 matches the published 2025 at cosine .992
+(inner square) and the null pair lights 0.0%.
+
+| Pair | Lit, inner square | Lit, whole square |
+|---|---|---|
+| published 2023 to published 2024 | 0.1% | |
+| published 2024 to published 2025 | 24.8% | 16.4% |
+| published 2025 to our 2026, with the one radar period | 14.1% | 20.7% |
+| published 2025 to our 2026, no radar | 14.6% | 20.9% |
+| our 2025 to our 2026, no radar | 9.0% | 17.4% |
+
+By eye against the 30-day Sentinel-2 mosaics: the 2024 to 2025 pair lights the pads and the road that appear in
+spring 2025 (block 2020c and the ground east of it). The 2025 to 2026 pair lights the north half of the square,
+which by October 2026 is one graded site with a long building footprint, and leaves the field to the south dark,
+though that field changed crop and looks half fallow in 2026. It also lights a strip down the east edge and a
+line along the south edge; both are in the outer 320 m of the square, where the model has less ground around
+each pixel, and the east strip is a field in the pictures. The lone radar period changes nothing. So the 2026
+read places this year's ground work on the right ground. It is one square, checked by eye by one reader; there is
+no lidar after 2025 to count against.
+
+The month read here (`scripts/month_read.py` with radar left out of both years, 55 s, peak 9.9 GB,
+`results/month_read_dekalb-south.log`) does not date anything. Read one period at a time against the same season
+of 2025, the digging model lights the ground the yearly pair leaves dark almost as often as the ground it lights:
+January 88% of lit ground and 52% of the rest, September 100% and 94%, May 1% and 5%. Row crops differ too much
+between the same month of two years for a single period to be read this way; the month has to come from the
+pictures, as above.
 
 ## 8. Open problems
 
