@@ -699,8 +699,56 @@ period lacking Sentinel-1:
 - Why the step from four to three is a cliff is not known. The test has no digging site in it, so it does not show
   that four periods find digging as early as three.
 - MPS peak 13.2 GB (six periods, 2.56 km).
-- Under way: the four-period window against the published year on the same eight squares (`scripts/run_w4.sh`),
-  then the four-period window read with the published history (`scripts/run_w4_history.sh`).
+
+### A four-period window against the published year
+
+The three-period table again with one more period in each window (`scripts/run_w4.sh`, `results/run_w4.log`): each
+four-period window of our 2026 scored against the published 2025 embedding. Inner square lit.
+
+| window | Iowa | Four Corners quiet | Fishers quiet | Mobimbi | Kolwezi | Xiong'an east | Fresno |
+|---|---|---|---|---|---|---|---|
+| full year | 0.0% | 0.0% | 0.0% | 1.6% | 8.3% | 3.4% | 1.7% |
+| Dec to Mar | 4.0% | 0.0% | 0.4% | 2.2% | 69.5% | 4.7% | 30.0% |
+| Jan to Apr | 2.0% | 0.0% | 0.9% | 3.2% | 37.7% | 3.8% | 24.9% |
+| Feb to May | 2.6% | 0.0% | 0.6% | 5.2% | 14.0% | 3.1% | 13.0% |
+| Mar to Jun | 1.5% | 0.0% | 1.2% | 19.4% | 11.0% | 4.5% | 13.8% |
+| Apr to Jul | 2.5% | 0.3% | 1.1% | 28.9% | 12.4% | 16.6% | 13.5% |
+| May to Aug | 0.4% | 0.0% | 1.1% | 37.9% | 22.5% | 24.3% | 14.7% |
+| Jun to Sep | 0.1% | 4.0% | 0.1% | 34.5% | 27.8% | 43.7% | 13.9% |
+| Jul to Oct | 0.3% | 0.1% | 1.4% | 28.5% | 16.4% | 52.9% | 13.3% |
+| Aug to Nov | 0.5% | 0.3% | 1.6% | 21.9% | 18.6% | 18.7% | 11.8% |
+
+Windows with a sensor missing for one period: Fishers quiet Feb to May through May to Aug (Sentinel-1), Mobimbi Apr
+to Jul through Jul to Oct (Landsat), Suzhou W Apr to Jul through Jul to Oct (Sentinel-1).
+
+Suzhou W (full year 49.3% of the inner square, 95% of the center):
+
+| window | inner square lit | center 160 m lit |
+|---|---|---|
+| Dec to Mar | 0.4% | 0% |
+| Jan to Apr | 58.7% | 84% |
+| Feb to May | 73.4% | 100% |
+| Mar to Jun | 93.9% | 100% |
+| Apr to Jul | 96.8% | 100% |
+| May to Aug | 97.4% | 100% |
+| Jun to Sep | 99.4% | 100% |
+| Jul to Oct | 99.6% | 100% |
+| Aug to Nov | 99.2% | 100% |
+
+- **The sensor gap no longer lights the square.** Fishers quiet reads 0.6 to 1.2% in its four windows without
+  Sentinel-1 in one period, where the three-period windows read 100%. At Mobimbi the gap windows (29 to 38%) sit
+  between complete windows at 19 and 22%, so the gap is not what lifts them.
+- **The quiet squares are a little quieter**: Iowa 0 to 4% (three periods: 0 to 10%), Four Corners quiet 0 to 4%
+  (0 to 6%), Fishers quiet 0 to 2% (1 to 3% outside the gap windows).
+- **The noisy squares stay noisy**: Mobimbi 2 to 38% (3 to 54% outside the gap windows), Kolwezi 11 to 70% (12 to
+  81%), Xiong'an east 3 to 53% (4 to 68%), Fresno 12 to 30% (12 to 36%). All far above their full-year rows. The
+  highest windows still hold the cloudy periods: February and March at Kolwezi, August at Xiong'an east, December
+  to February at Fresno.
+- **Suzhou W switches on one window later.** The first window that holds March (Dec to Mar) is dark, 0.4% of the
+  square and 0% of the center, where the three-period Jan to Mar window lit 82% of the center. The next window
+  (Jan to Apr) lights 84% of the center. Before the switch the surroundings are dark too (three periods: 24%
+  already lit in Dec to Feb). The whole square still lights from June.
+- MPS peak 5.1 GB (1.28 km squares) and 9.2 GB (2.56 km).
 
 ### A three-period window read with the published history
 
@@ -751,6 +799,62 @@ Oct 95%, Sep to Nov 96% (our full year lights 49% of this part; the three gap wi
   and it too ends with nearly the whole square lit.
 - Limits as before: the heads learn from the yearly model; ten regions; one strong lidar site.
 
+### A four-period window read with the published history
+
+The same test with `LOOKS=win4` (`scripts/run_w4_history.sh`, `results/run_w4_history.log`,
+`results/context_win4.csv`). Windows with a sensor gap are left out, which removes four of the nine 2026 windows at
+Fishers quiet, Mobimbi and Suzhou W. The heads are fitted again on the four-period windows (915 cases, 1,021 with
+three periods), one run each, so small differences between the two tables may be chance.
+
+Against lidar, median of the windows, three periods beside four:
+
+| square | method | periods | moved found | unchanged lit | ranking | found at 5% false alarms |
+|---|---|---|---|---|---|---|
+| Fishers | head | 3 | 57.8% | 1.4% | .96 | 83.7% |
+| Fishers | head | 4 | 48.2% | 1.2% | .94 | 78.4% |
+| Fishers | head + hist | 3 | 22.1% | 0.8% | .91 | 72.2% |
+| Fishers | head + hist | 4 | 15.1% | 0.9% | .86 | 54.8% |
+| Fishers | group line | 3 | 49.1% | 1.2% | .93 | 73.9% |
+| Fishers | group line | 4 | 61.2% | 1.2% | .93 | 74.7% |
+| Four Corners | head | 3 | 30.7% | 1.7% | .73 | 38.2% |
+| Four Corners | head | 4 | 36.6% | 13.4% | .68 | 29.4% |
+| Four Corners | head + hist | 3 | 28.9% | 0.8% | .82 | 46.9% |
+| Four Corners | head + hist | 4 | 19.8% | 1.4% | .63 | 29.0% |
+| Lakewood Ranch | head | 3 | 86.0% | 44.4% | .70 | 5.7% |
+| Lakewood Ranch | head | 4 | 99.1% | 58.9% | .70 | 2.0% |
+| Mountain Pass | head | 3 | 0.0% | 0.0% | .33 | 1.2% |
+| Mountain Pass | head | 4 | 0.0% | 0.3% | .45 | 0.3% |
+
+Agreement with the yearly model on published pairs (ranking): head .89 for years one apart, .92 for two to four,
+.88 for five or more (.89, .91, .89 with three periods).
+
+Our 2026 windows against published 2025, share lit over the windows, three periods beside four:
+
+| square | head, 3 | head, 4 | head + hist, 3 | head + hist, 4 |
+|---|---|---|---|---|
+| the four quiet lidar squares | 0% | 0% | 0% | 0% |
+| Iowa | 0 to 1% | 0 to 1% | 0% | 0 to 8% |
+| Mobimbi | 0 to 8% | 0 to 10% | 0 to 4% | 0 to 1% |
+| Xiong'an east | 2 to 31% | 4 to 42% | 0 to 18% | 0 to 7% |
+| Kolwezi | 23 to 53% | 11 to 31% | 0 to 14% | 1 to 14% |
+| Xiong'an west | 22 to 61% | 17 to 63% | 16 to 43% | 5 to 20% |
+| Fresno | 56 to 96% | 58 to 94% | 63 to 98% | 56 to 96% |
+
+Suzhou W, head, by window: Dec to Mar 0%, Jan to Apr 9%, Feb to May 51%, Mar to Jun 81%, Aug to Nov 94% (the four
+gap windows are left out). By the month the window ends, three periods read 18% in April, 76% in May, 80% in June.
+
+- **The fourth period does not improve the head.** At Fishers it finds less of the moved ground (48% against 58%)
+  at the same lit share of unchanged ground. At Four Corners the lit share of unchanged ground rises from 1.7% to
+  13.4%, and its quiet square has one window at 32%. Lakewood Ranch and Mountain Pass are as poor as before.
+- **Quiet ground in 2026 stays dark**: 0% in every window on the four quiet lidar squares, as with three periods.
+- **The history features help more on the unlike places**: Xiong'an west 5 to 20% (16 to 43% with three periods),
+  Xiong'an east 0 to 7% (0 to 18%). Kolwezi is unchanged with them and lower without. Fresno is unchanged either
+  way. They still cost digging: 15% found at Fishers.
+- **At Suzhou W the head rises about a month later** than with three periods and reaches the same level by June.
+- Limits as before: the heads learn from the yearly model; ten regions; one strong lidar site; one fit per window
+  length.
+- MPS peak 5.1 GB and 9.2 GB while embedding the windows.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
@@ -770,8 +874,9 @@ Oct 95%, Sep to Nov 96% (our full year lights 49% of this part; the three gap wi
 - **Match varies by site.** Cosine with the published embedding ranges from .9999 to .975 across sites and the
   reason is not known. The digging score has held up wherever lidar could check it.
 - **Small digs.** The 2026 changes tested are one large site and two mines judged by eye.
-- **A lighter path.** Each square needs the full model and three sensors. Not tried, in order of distance from
-  what has been run: (1) the head of section 7 on four-period windows; (2) a small network that reads the published
+- **A lighter path.** Each square needs the full model and three sensors. In order of distance from
+  what has been run: (1) the head of section 7 on four-period windows, now run (section 7): no better than on
+  three; not tried: (2) a small network that reads the published
   embedding of an earlier year and a few periods of raw Sentinel and Landsat pixels, so the model does not run on
   the new imagery at all; (3) raw pixels on both sides, no embeddings; (4) a small network as a screen, with the full
   model run only where it fires. The answers to train on are free wherever published years exist: the yearly
