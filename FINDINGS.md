@@ -1507,6 +1507,19 @@ Longer steps find more of the slow digging at the mines and bring false alarms w
 back at four years and Suzhou W farmland climbs with every added year. Two years is the mildest trade at Fishers;
 no step length is clean at the mines.
 
+### One area in depth: the DeKalb, Illinois data center campus
+
+A 5.12 km square at 41.895, -88.745 (`scripts/area_history.py dekalb 41.895 -88.745 512`, then `area_years.py`).
+Public record: ground broken in 2020 with two buildings, three more started in January 2022, open November 2023.
+Share of the square lit in each pair of neighboring years: 2018 1.3%, 2019 2.4%, 2020 8.9%, 2021 7.2%, 2022 8.2%,
+2023 to 2025 2.3% to 2.5%; 18.0% lit in some year. The map (`results/area_years_dekalb.png`) shows one connected
+complex about 2.4 km across in the middle of the square, in blocks first lit in 2019, 2020, 2021, 2022 and 2023.
+The blocks have not yet been checked against pictures.
+
+`scripts/all_passes.py dekalb 90 110 320` pulls every Sentinel-2 pass over the 3.2 km crop holding the complex,
+2017 to 2025, keeping those the scene's own mask calls under 20% cloud and shadow, to date each block to the month.
+Results to be added.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,

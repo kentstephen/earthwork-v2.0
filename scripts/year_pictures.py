@@ -36,9 +36,13 @@ def pictures(name):
         return z["img"], [str(d) for d in z["dates"]]
     a = np.load(f"data/sites/{name}/area_years.npz")
     years, n = [int(y) for y in a["years"]], a["first"].shape[0]
-    f = sorted(glob.glob(f"data/sites/{name}/*_singles.npz"))[0]
-    r0 = int(np.load(f)["r0"])
-    meta = json.loads(str(np.load(f.replace("_singles", ""))["meta"]))
+    h = np.load(f"data/sites/{name}/history.npz")
+    if "meta" in h.files:  # a square read by area_history.py carries its own grid
+        r0, meta = 0, json.loads(str(h["meta"]))
+    else:
+        f = sorted(glob.glob(f"data/sites/{name}/*_singles.npz"))[0]
+        r0 = int(np.load(f)["r0"])
+        meta = json.loads(str(np.load(f.replace("_singles", ""))["meta"]))
     t = meta["transform"]
     transform = Affine(t[0], t[1], t[2] + t[0] * r0, t[3], t[4], t[5] + t[4] * r0)
     img, dates = [], []

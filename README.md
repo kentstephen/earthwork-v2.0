@@ -38,6 +38,8 @@ Results so far are in [FINDINGS.md](FINDINGS.md).
 | `scripts/v2_check.py` | The shipped model and v2 side by side on the squares on disk. |
 | `scripts/area_years.py` | A square read year by year: v2 on every pair of neighboring published years, with the first year each pixel lights. |
 | `scripts/year_pictures.py` | One clear summer Sentinel-2 picture a year for a square, to check the year-by-year read by eye. |
+| `scripts/area_history.py` | Every published year of the embedding for a new square, by its center point. |
+| `scripts/all_passes.py` | Every usable Sentinel-2 pass over a square, year by year, to date digging to the month by the pictures. |
 | `scripts/neighborhood.py` | A first neighborhood test on the lidar squares, and the shipped score averaged over a neighborhood. |
 | `scripts/smoke.py` | Checks that the model loads and that the local attention matches the package's reference. |
 
