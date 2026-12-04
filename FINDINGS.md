@@ -1422,6 +1422,44 @@ of 2025, share of pixels the digging model calls dug, first model then v2:
   mistake the new teaching reaches.
 - Kolwezi's February and March are the cloudy periods found earlier; v2 does not change them.
 
+### A square read year by year
+
+`scripts/area_years.py` runs v2 on every pair of neighboring published years, 2017 to 2025, for a square whose
+published history is on disk, and keeps for each pixel the years it lights and the first of them. No weights are run
+and nothing is downloaded. At the lidar squares the years are checked against the labels: ground that moved between
+the two flights should light in some year between them.
+
+| Square | Moved ground lit in some year between the flights | Lit by the one pair spanning the flights | Unchanged ground, some year | Unchanged, the one pair |
+|---|---|---|---|---|
+| Fishers (building) | 80.2% | 88.8% | 3.0% | 6.9% |
+| Four Corners (mine) | 25.5% | 57.4% | 3.2% | 5.7% |
+| Mountain Pass (mine, center 640 m) | 30.2% | 17.6% | 1.9% | 8.6% |
+| Lakewood Ranch (building, center 640 m) | 98.3% | 99.0% | 65.1% | 65.3% |
+| Fishers quiet | 11 of 99 px | 42 of 99 px | 3.3% | 1.4% |
+| Four Corners quiet | 0 of 9 px | 0 of 9 px | 0.0% | 0.0% |
+
+First year lit, share of the moved ground that lights at all:
+
+| Square | Years |
+|---|---|
+| Fishers | 2018 20%, 2019 2%, 2020 2%, 2021 58%, 2022 14%, 2023 5% |
+| Four Corners | 2019 62%, 2020 11%, 2021 9%, 2022 7%, 2023 4%, 2024 6% |
+| Mountain Pass | 2020 35%, 2021 62%, 2022 3% |
+| Lakewood Ranch | 2019 83%, 2020 17% |
+
+- At Fishers the years come out as whole blocks: each subdivision or lot carries one year, and the blocks follow
+  the lidar outlines (`results/area_years_truth-fishers-in.png`). Nothing on hand says whether the years are right.
+- Year steps find less than one long pair where the ground changes slowly (Four Corners 25.5% against 57.4%) and
+  more where it is reworked and then settles (Mountain Pass). A step of one year is not always enough change.
+- Quiet ground stays quiet year after year: Iowa and Fresno 0.0% in all eight pairs, Four Corners quiet 0.0%,
+  Fishers quiet 0.0% to 1.7% a year, 3.5% over the eight years together. Counting any of eight years adds the false
+  alarms of each.
+- A long pair is not safe either. Suzhou W, still fields through 2025, lights 0.0% in seven of eight neighboring
+  pairs (6.4% in 2020), but 2017 against each later year climbs from 0.0% to 45.2% by 2025. Slow drift over many
+  years passes the gate.
+- Fishers and Four Corners are teaching sites for v2, so the found shares run high. The year of first light is not
+  something the model was taught.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
