@@ -1403,7 +1403,24 @@ sites 4.7% and 3.9%, storm 0.4% and 1.0%, burn 5.4% and 10.4%. Burns are the cos
 - At the four lidar squares v2 finds more moved ground (Fishers 84.7% to 88.8%, Mountain Pass 38.2% to 44.1%) and
   lights more unchanged ground (Fishers 5.0% to 6.9%, Mountain Pass 9.9% to 11.2%), with average precision the
   same to .005. That is the lower cutoff, not a better ranking.
-- `scripts/score.py` and the month read still use the shipped model.
+- `scripts/score.py` and the month read now load v2 (`EARTHWORK_MODEL=olmo_earthwork` gives the first model).
+
+The month read rerun with v2 (same four squares, 275 s, 14.9 GB on MPS). Each 2026 period against the same season
+of 2025, share of pixels the digging model calls dug, first model then v2:
+
+| Square, pixels | First model | v2 |
+|---|---|---|
+| Fresno, whole square | 3% to 81%, over 14% in eight of eleven periods | 0% to 7% |
+| Iowa, whole square | 13% in the February period, else 0% to 2% | 0% to 1% |
+| Suzhou W, lit by the yearly model | 3%, 28%, then 98% to 100% from March | 6%, 34%, then 99% to 100% from March |
+| Suzhou W, the rest | 2%, 4%, 59% in March, 98% to 100% from June | 1%, 2%, 58% in March, 98% to 100% from June |
+| Kolwezi, lit by the yearly model | 49% in January, then 80% to 100% | 54% in January, then 88% to 100% |
+| Kolwezi, the rest | 99% February, 60% March, else 1% to 15% | 100% February, 67% March, else 1% to 20% |
+
+- Farmland no longer sets off the digging model in single periods. Fresno is inside a teaching tile; Iowa is not.
+- The March switch at Suzhou W is unchanged, and so is the whole square lighting from June. That is not a farm
+  mistake the new teaching reaches.
+- Kolwezi's February and March are the cloudy periods found earlier; v2 does not change them.
 
 ## 8. Open problems
 
