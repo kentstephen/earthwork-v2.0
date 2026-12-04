@@ -34,6 +34,8 @@ Results so far are in [FINDINGS.md](FINDINGS.md).
 | `scripts/month_fine.py` | The same read and check with periods shorter than 30 days. |
 | `scripts/teach_set.py` | Rebuilds the digging model's teaching data as whole grids: 27 US repeat-lidar sites, 10 km each. |
 | `scripts/fit_v2.py` | Compares candidate digging models on that set, each site scored by models taught without it. |
+| `scripts/export_v2.py` | Writes `models/olmo_earthwork_v2.json`: the shipped recipe with farms, marsh and storm taught as not digging. |
+| `scripts/v2_check.py` | The shipped model and v2 side by side on the squares on disk. |
 | `scripts/neighborhood.py` | A first neighborhood test on the lidar squares, and the shipped score averaged over a neighborhood. |
 | `scripts/smoke.py` | Checks that the model loads and that the local attention matches the package's reference. |
 

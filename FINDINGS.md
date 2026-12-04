@@ -1374,6 +1374,37 @@ Limits: one seed and no tuning for the networks (4,000 steps each); the fold spl
 square of section 7 lies inside the Fresno teaching tile, so it is not an outside check for a model taught on farms.
 The shipped `models/olmo_earthwork.json` is unchanged.
 
+### The v2 model
+
+`scripts/export_v2.py` writes `models/olmo_earthwork_v2.json`: the shipped recipe with farms, marsh and storm also
+taught as ground nobody dug, weights from all 27 sites, the shipped gate on plain change, and a cutoff (.560) set on
+the held-out fold scores where 60% of moved ground is found. Held out and gated, the shipped recipe and v2 rank dug
+ground the same (mean AP .577 and .579); unchanged ground lit: marsh 7.2% and 0.5%, farm 6.3% and 3.9%, digging
+sites 4.7% and 3.9%, storm 0.4% and 1.0%, burn 5.4% and 10.4%. Burns are the cost.
+
+`scripts/v2_check.py` runs both models on the squares on disk. Share of inner pixels lit:
+
+| Square | Pair | Shipped | v2 |
+|---|---|---|---|
+| Suzhou W | published 2025 to ours 2026 | 49.3% | 57.1% |
+| Suzhou W | published 2023 to 2025 | 1.5% | 1.4% |
+| Kolwezi | published 2025 to ours 2026 | 8.3% | 9.6% |
+| Mobimbi | published 2025 to ours 2026 | 1.6% | 2.6% |
+| Xiong'an E | published 2023 to 2025 | 52.8% | 42.0% |
+| Xiong'an W | published 2023 to 2025 | 30.1% | 29.9% |
+| Fresno irrigated fields | published 2023 to 2025 | 14.7% | 0.3% |
+| Fresno irrigated fields | published 2025 to ours 2026 | 1.7% | 0.0% |
+| Iowa row crops | both pairs | 0.0% | 0.0% |
+| Four quiet lidar squares | published 2025 to ours 2026 | 0.0% | 0.0% |
+
+- The known building site still lights, a little more. The irrigated fields that lit as whole parcels go dark.
+- The Fresno square lies inside the Fresno teaching tile (other years), so that drop is expected and is not an
+  outside test. No irrigated field away from the teaching sites has been checked.
+- At the four lidar squares v2 finds more moved ground (Fishers 84.7% to 88.8%, Mountain Pass 38.2% to 44.1%) and
+  lights more unchanged ground (Fishers 5.0% to 6.9%, Mountain Pass 9.9% to 11.2%), with average precision the
+  same to .005. That is the lower cutoff, not a better ranking.
+- `scripts/score.py` and the month read still use the shipped model.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
