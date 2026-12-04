@@ -1478,8 +1478,34 @@ least cloud and shadow in its own mask, June 15 to September 5) and sets them be
 - A plain rule on the same pictures (first year summer NDVI falls under .35) agrees with the model's year on 52% of
   lit pixels at Fishers and is two years early on 25%, which is that 2019 bare field. The rule also fires on 40% of
   pixels the model never lights. It is a weaker judge than the eye and is kept only as a rough number.
-- Pictures were also read for Four Corners, Lakewood Ranch, Mountain Pass and Suzhou W. They have not been gone
-  through by eye. The rule is of no use on desert (Mountain Pass, nothing green to lose).
+- The rule is of no use on desert (Mountain Pass, nothing green to lose).
+
+The other squares by eye (`results/year_pictures_<name>.png`):
+
+| Square | Model's first year | The pictures | Reading |
+|---|---|---|---|
+| Lakewood Ranch | 2019 for most, 2020 in the east | Pasture through June 2019 with the first clearing at the ponds; the whole square graded by July 2020 | Work began between those two pictures. 2019 fits; one picture a year cannot settle it |
+| Suzhou W, strip along the north edge | 2020 | No strip in August 2019; a cleared strip in August 2020 | Right. The one lit pair before 2026 is real ground work, not a false alarm |
+| Four Corners | 2019 for the largest part | Settling ponds whose water, clay and plant cover shift every year | Cannot be judged by eye |
+| Mountain Pass | 2020 and 2021 blocks | Bare rock and waste in every picture; tracks and tones shift | Cannot be judged by eye |
+
+So the year can be checked by eye where digging replaces green ground (the three building squares), and not at the
+two mines.
+
+A longer step between the years, lit in any pair that many years apart inside the lidar years:
+
+| Square | 1 year: moved, unchanged | 2 years | 3 years | 4 years |
+|---|---|---|---|---|
+| Fishers | 80.2%, 3.0% | 92.5%, 7.4% | 93.3%, 6.7% | 95.8%, 9.1% |
+| Four Corners | 25.5%, 3.2% | 33.2%, 2.1% | 52.7%, 7.7% | 57.3%, 12.2% |
+| Mountain Pass | 30.2%, 1.9% | 55.8%, 13.0% | 62.7%, 8.9% | 55.4%, 24.1% |
+| Fresno fields (whole square, 2017 to 2025) | 0.0% | 0.2% | 2.7% | 14.4% |
+| Suzhou W (whole square, 2017 to 2025) | 6.4% | 12.1% | 18.9% | 27.4% |
+| Iowa, Four Corners quiet | 0.0% | 0.0% | 0.0% | 0.0% |
+
+Longer steps find more of the slow digging at the mines and bring false alarms with them: the Fresno fields come
+back at four years and Suzhou W farmland climbs with every added year. Two years is the mildest trade at Fishers;
+no step length is clean at the mines.
 
 ## 8. Open problems
 
