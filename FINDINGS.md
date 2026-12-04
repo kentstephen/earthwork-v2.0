@@ -1045,8 +1045,68 @@ imagery shows the clearing, and changes 6 to 9 dB from September, when buildings
 period, the level of unchanged ground elsewhere.
 
 `scripts/radar_weights.py` makes embeddings from Sentinel-1 alone for the same periods of an earlier and a later
-year and scores how far they moved against lidar (results in `results/radar_weights.csv` when run). The package's
-tiling for squares over 128 px reads its size from Sentinel-2, so the script tiles by itself.
+year and scores how far they moved against lidar (`results/radar_weights.csv`). The package's
+tiling for squares over 128 px reads its size from Sentinel-2, so the script tiles by itself (128 px crops stepped
+64 px; not checked against the package's tiling). The score is 1 minus the cosine of the two embeddings; no digging
+model is fitted. 27 min on MPS, peak 7.8 GB.
+
+Ranking of lidar-moved over unchanged ground, and moved ground found at the cut that lights 5% of unchanged ground:
+
+| periods | Fishers ranking | Fishers found | Four Corners ranking | Four Corners found |
+|---|---|---|---|---|
+| all 12 | .95 | 79% | .75 | 37% |
+| last 6 | .85 | 46% | .53 | 14% |
+| 4 in a row (three windows) | .69 to .87 | 9 to 47% | .64 to .68 | 12 to 24% |
+| 3 in a row (four windows) | .70 to .87 | 22 to 53% | .40 to .73 | 7 to 40% |
+| 1 (periods 1, 4, 7, 10) | .81 to .92 | 44 to 74% | .56 to .76 | 26 to 37% |
+
+- At Fishers the full year of radar alone ranks .95 and finds 79% (the yearly digging model on all three sensors
+  finds 85% at the same 5%). Four Corners is much weaker.
+- Windows of 3 and 4 periods are not as good as 12, and they are worse than a single period at both squares. Cause
+  unknown; the three-period cliff seen with all sensors may be related.
+- Other squares, share lit at the mean of the two lidar squares' cuts for the same periods (ground where little or
+  nothing changed, except Suzhou W): Fishers quiet 0 to 2.4% in 24 of 26 rows (the other two 6% and 19%); Four Corners quiet 0 to 39%
+  for 2018 to 2024 and 0 to 84% for 2024 to 2026; Iowa 0 to 40% (all 12: 21%) apart from one June period at 86%; Fresno 0 to 70%
+  (all 12: 49%); Kolwezi 0 to 49% (all 12: 0%). The cut carries from Fishers to its quiet neighbor and not to
+  farmland, Florida or the mine.
+- Suzhou W, center 160 m: 0% for the windows ending February to May, 47% for the March period alone, 94% for June,
+  100% from September; all 12 lights 85% of the whole square.
+
+### Where from the yearly embedding, when from the pictures
+
+`scripts/when_series.py`. The model keeps its full year and only says where; the date comes from the raw 30-day
+Sentinel-2 mosaics at the pixels it lit (published 2025 to our 2026). A pixel's start is the first period where
+NDVI sits .2 or more below the same season of 2025, in that period and the next clear one (blue over 2000 in either
+year counts as cloud). Seconds on CPU, files on disk only.
+
+| square | lit pixels | lit pixels given a start | when | pixels not lit given a start |
+|---|---|---|---|---|
+| Suzhou W | 2,020 | 91% | 34% in the period from Feb 4 (scene of Feb 21), 48% from Mar 6 (scene of Apr 2) | 95% |
+| Kolwezi | 3,062 | 18% | 13% from Apr 5 | 1% |
+| Fresno | 626 | 100% | 76% from Jun 4, 21% from Jul 4 | 37% |
+| Iowa | 8 | 0% | | 1% |
+
+- Suzhou W: 82% of the lit pixels are dated to the two periods where the clearing is seen by eye (fields through
+  February, cleared by March). Median NDVI of the lit pixels: .35 in January in both years, .20 in February (.38 the
+  year before), .06 in March (.50).
+- The rule cannot stand in for the where step: it fires on 95% of the pixels the yearly model leaves dark at Suzhou
+  (the surrounding fields lost their green too) and on 37% at Fresno (a field left fallow).
+- Greenness cannot date bare ground: at Kolwezi NDVI is near .1 in both years and 82% of the lit pixels get no
+  start. A brightness or radar series is untried there.
+- One square with a known date. The rule and its two numbers were chosen once, before the run, and not tuned.
+
+### A full year that slides forward a period at a time
+
+`scripts/sliding_year.py`. The 2025 and 2026 inputs join into 23 periods in a row; each run of 12 is a full year
+with all three sensors, scored against the published 2025 and against our own year ending three periods earlier.
+Center 128 px of Suzhou W, Iowa, Fresno and Kolwezi; about 25 s a year, MPS peak 13.8 GB in the two-year trial.
+The years ending with the periods from 2025-12-06 and 2026-01-05 light 0.0% at Suzhou W. Results to be added.
+
+### Disturbance alerts as the source of dates (not run)
+
+The OPERA catalog lists alert files over Suzhou W (tile T51RTQ): DIST-ALERT-HLS through 2026-11-30 with
+date-of-disturbance layers for vegetation and for general change, DIST-ALERT-S1 from 2026-01-04 to 2026-02-28 (10
+files), and the yearly DIST-ANN-HLS for 2025. Reading the files needs a NASA Earthdata login; not read yet.
 
 ## 8. Open problems
 
