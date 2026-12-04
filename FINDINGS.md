@@ -28,6 +28,10 @@ All times US Eastern. Last updated 2026-12-04.
   10-day period when the model is given 10-day periods. On real imagery this dates a change at pixels the yearly
   model already lit and does not find one by itself; at 10 days the imagery, not the model, is the limit
   (section 7, last three parts).
+- The digging model was retested on a rebuilt 27-site teaching set. A neighborhood model does not beat the per-pixel
+  one, and no candidate beats the shipped recipe at ranking dug ground (mean AP .610 across held-out sites). Teaching
+  farms and marsh as ground nobody dug cuts their false alarms (marsh 21.3% to 0.2%, farm 4.1% to 1.8%) at almost
+  no cost, including at building sites on former fields (section 7, last part).
 - Not shown yet: accuracy for 2026 itself, small or subtle digs.
 
 ## 1. Why OlmoEarth
@@ -1321,6 +1325,55 @@ Sub-annual embeddings exist elsewhere: Google offers AlphaEarth at custom cadenc
 to 5 days), and TerraTorch's OlmoEarth wrapper can stack per-timestep tokens instead of pooling them. A search did
 not turn up the pooler read one period at a time after a full-year encode.
 
+### A neighborhood instead of a pixel, and teaching more kinds of ground
+
+Two questions about the digging model itself: does it do better when it sees the pixels around a pixel, and does it
+do better when farms, marsh and storm ground are taught as ground nobody dug (the shipped model saw those only as
+tests)?
+
+First look, on the eight lidar squares on disk (`scripts/neighborhood.py`): the shipped model's score averaged over
+a small neighborhood gains a little (average precision at Mountain Pass .687 to .728 at 50 m, Fishers .845 to .853,
+Four Corners .928 to .937, Lakewood Ranch unchanged). It clears lit pixels far from any digging and does not reduce
+the rim. Models taught fresh on three sites were too weak to compare, so the teaching set was rebuilt.
+
+`scripts/teach_set.py` rebuilds the model's teaching data as whole grids: the 27 US repeat-lidar sites (11 building,
+3 mining, 6 farm, 3 marsh, 2 burn, 1 dunes, 1 storm), each the full 10 km lidar tile on the published 10 m grid with
+the published embeddings of its two years. About a minute a site, 6.2 GB in all, peak 2.4 GB.
+
+`scripts/fit_v2.py` puts every site in one of four folds and scores it only with models taught without its fold.
+At non-digging sites only the unchanged ground counts. Candidates: the shipped recipe (logistic regression on
+`[b, a, a*b, (a-b)^2]`); the same with farms, marsh and storm taught as not digging; and a small network on the same
+features reading 1 pixel, a 5 x 5 pixel neighborhood, or 9 x 9. Share of unchanged ground lit is at the cutoff that
+finds 60% of held-out moved ground (the mean over sites).
+
+| Candidate | Mean AP, 14 digging sites | Lit: digging sites | farm | marsh | storm | burn | dunes |
+|---|---|---|---|---|---|---|---|
+| Shipped recipe | .610 | 4.4% | 4.1% | 21.3% | 0.3% | 1.6% | 1.2% |
+| Shipped recipe, all kinds taught | .603 | 3.3% | 1.8% | 0.2% | 0.4% | 4.3% | 10.6% |
+| Network, 1 pixel | .555 | 4.0% | 1.0% | 1.6% | 8.6% | 1.2% | 0.0% |
+| Network, 5 x 5 | .548 | 3.4% | 1.1% | 1.1% | 5.5% | 0.5% | 0.0% |
+| Network, 9 x 9 | .538 | 4.4% | 0.8% | 1.6% | 4.2% | 0.8% | 0.0% |
+
+- Nothing beats the shipped recipe at ranking dug ground. Its .610 here matches the .617 of the first fit, so the
+  rebuilt teaching set behaves like the original.
+- A neighborhood does not help. The networks rank 1 pixel, then 5 x 5, then 9 x 9. Averaging any candidate's score
+  over 3 x 3 pixels moves mean AP by .00 to .015. Each published vector already reads a 160 m neighborhood inside
+  the model.
+- Teaching farms and marsh as not digging does what it says: marsh lit falls from 21.3% to 0.2% and farm from 4.1%
+  to 1.8%, for .007 of mean AP. Burn and dunes get worse (there is one dunes site and two burns, so a held-out one
+  has little or nothing like it left to learn from).
+- Fields that become building sites are not lost by teaching farms. Share of moved ground found at the five
+  building sites on former farmland, shipped recipe then all kinds taught: Fishers .772 and .703, New Albany .685
+  and .668, Columbus .935 and .921, Aurora .711 and .753, Brighton .448 and .493. Mean .710 and .708. Fishers alone
+  loses seven points.
+- The networks are better at the mines that the logistic model does worst on (Hibbing .306 to .559 with 5 x 5,
+  Mountain Pass .710 to .786) and worse at Midwest building sites (Aurora .726 to .411, New Albany .549 to .371).
+- Sites differ far more than candidates do: AP runs from .2 (Brighton) to .84 (Las Vegas NW) under every candidate.
+
+Limits: one seed and no tuning for the networks (4,000 steps each); the fold split is one draw; the Fresno farm
+square of section 7 lies inside the Fresno teaching tile, so it is not an outside check for a model taught on farms.
+The shipped `models/olmo_earthwork.json` is unchanged.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,
@@ -1355,6 +1408,11 @@ not turn up the pooler read one period at a time after a full-year encode.
 - **Short windows fail on some ground.** Irrigated fields, the two mines and Xiong'an light well above the full
   year in every short-window design tried. Leaving cloudy periods out removes the worst windows and not the rest
   (section 7).
+
+- **Held-out sites are the gap.** Across held-out lidar sites the model's average precision is about .61, from .2
+  to .84 by site, and neither a neighborhood nor a small network closes it. Untried: more and more varied teaching
+  sites (the lidar sites abroad), the run of months as an input, a model that names the kind of change, and what
+  the pixel was before (land cover) carried beside the score instead of used to dim it.
 
 - **Months inside the year.** The per-period read (section 7) has one site with a known date. Unchanged ground
   moves as much between years as changed ground does, so it needs the yearly model to say where. Open: cloud

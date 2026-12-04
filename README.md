@@ -32,6 +32,9 @@ Results so far are in [FINDINGS.md](FINDINGS.md).
 | `scripts/month_read.py` | Reads the months out of a full-year run one period at a time, kept only where the yearly digging model lights. |
 | `scripts/month_sharp.py` | Plants a change with a known date and shows which periods the model puts it in. |
 | `scripts/month_fine.py` | The same read and check with periods shorter than 30 days. |
+| `scripts/teach_set.py` | Rebuilds the digging model's teaching data as whole grids: 27 US repeat-lidar sites, 10 km each. |
+| `scripts/fit_v2.py` | Compares candidate digging models on that set, each site scored by models taught without it. |
+| `scripts/neighborhood.py` | A first neighborhood test on the lidar squares, and the shipped score averaged over a neighborhood. |
 | `scripts/smoke.py` | Checks that the model loads and that the local attention matches the package's reference. |
 
 `models/olmo_earthwork.json` is a logistic regression on `[before, after, before*after, (after-before)^2]` of unit
