@@ -39,6 +39,12 @@ def run(name):
         r0 = int(np.load(sorted(glob.glob(f"data/sites/{name}/*_singles.npz"))[0])["r0"])
         y = t["y"][r0:r0 + n, r0:r0 + n]
         yb, ya = json.loads(str(t["meta"]))["years"]
+    elif os.path.exists(f"data/sites/{name}/lidar.npz"):  # a square from area_history.py with area_lidar.py run on it
+        import datetime
+        from lidar_truth import years_of
+        t = np.load(f"data/sites/{name}/lidar.npz")
+        y = t["y"]
+        yb, ya = years_of(*([datetime.date.fromisoformat(d) for d in f.split("..")] for f in json.loads(str(t["meta"]))["flights"]))
     print(f"== {name}: {n} x {n} px, published years {years[0]} to {years[-1]}, cut {CUT}")
     if y is not None:
         print(f"   lidar: {(y == 1).sum()} px moved, {(y == 0).sum()} unchanged, between embedding years {yb} and {ya}")

@@ -1518,7 +1518,19 @@ The blocks have not yet been checked against pictures.
 
 `scripts/all_passes.py dekalb 90 110 320` pulls every Sentinel-2 pass over the 3.2 km crop holding the complex,
 2017 to 2025, keeping those the scene's own mask calls under 20% cloud and shadow, to date each block to the month.
-Results to be added.
+The pull kept 409 passes (23 in 2017, 41 to 60 in each later year), 340 MB on disk, in 561 s. The passes have not
+been read yet.
+
+Lidar: three 3DEP flights with 1 m tiles cover the square: spring 2017 (IL_4_County_QL1_LiDAR_2016_B16, only the
+east quarter of the square), November 2017 to April 2018 (IL_LaSalle_B2_2017, all of it) and a project flown
+November 2024 to March 2026 (IL_19County_D24, all of it; the dates are the whole project's, the day over DeKalb is
+not known). `scripts/area_lidar.py dekalb IL_LaSalle_B2_2017 IL_19County_D24` differences the last two on the
+square's grid (48 s, peak 2.7 GB): 8.5% of the square moved over 0.5 m, 81.8% unchanged, 9.6% unlabeled.
+`area_years.py` now reads it. Of the moved ground 92.9% lights in some year (the single pair 2017 to 2025 lights
+96.0%); of the unchanged ground 7.5% lights in some year (11.9% by the single pair). First year lit, on moved
+ground: 2018 1%, 2019 19%, 2020 48%, 2021 6%, 2022 12%, 2023 10%, 2024 1%, 2025 3%. The lidar outline matches the
+complex on the year map. DeKalb is not one of the 27 teaching sites, but the v2 model was fitted on Midwest building
+sites like it. The lidar says that ground moved between the flights, not when: the years still need the pictures.
 
 ## 8. Open problems
 
