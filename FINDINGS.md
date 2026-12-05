@@ -1731,8 +1731,59 @@ here, not tested ones.
 for all 42 squares (`run_box_inputs.sh`), to be scored against each other without radar (`box_now.py <box> 2017p
 2016p`). Sentinel-2 fills all 12 periods of the first year, radar 4 of 12, and Landsat Level-1 is in the bucket
 for all 12. `dig_months.py` keeps the earliest year a pixel lit, so these join the map as 2017. The earliest dig
-year this can give is August 2016 to July 2017, since Sentinel-2 begins in August 2015 and a dig needs a year
-before it. No result at the time of writing.
+year this was expected to give is August 2016 to July 2017, since Sentinel-2 begins in August 2015 and a dig
+needs a year before it.
+
+**Result.** Both years ran on all 42 squares with no errors (about 38 s and 12 to 15 GB a square). Ours 2015/16
+against ours 2016/17, without radar on either side: 4.5% of the box lit (31,040 pixels), middles of squares 5.4%,
+the outer 320 m 4.2%. Of those pixels 23,474 never lit in any published year, and 7,566 had lit in a later
+published year and now take the early one. The map holds 107,999 lit pixels (84,691 before) and 85% get a month.
+
+There is no null for ours against ours without radar here, so what lit was checked against the pictures
+(`scripts/early_check.py`, `results/early_check_ashburn-box.png`), with relative greenness averaged over the
+clear passes of each of the two years (17 and 22 passes):
+
+- ground the pictures show cleared between the two years (green before, at least 0.3 lower after; 8,231
+  pixels): 85.5% lit by the early pair. The published years had 31.7% of it. Either: 89.2%.
+- ground with no change in greenness: 0.94% lit.
+- of the lit pixels, 53% fell 0.25 or more in greenness, 24% fell 0.1 to 0.25, 19% hardly changed, 4% got
+  greener. A third were already not green in the first year; in the pictures those are sites open in 2015 that
+  were built on by 2017.
+- 93% of lit pixels sit in connected patches of 50 pixels or more; 1% in patches under 10.
+
+So the early pair lights digging, not noise, and it recovers most of the ground the map was missing before 2018.
+Not caught: ground open in August 2015 that stayed open.
+
+**Dates before August 2016.** The expectation above was too cautious. A dig partway through the first year still
+lights the pair, and the pictures can date it, so `dig_months.py` now also takes the 2015 passes as candidate
+dates for an early pair of our own. Dates for these pixels run from November 2015 to 2017, and about 18,500 of
+the 27,500 that get a month fall before August 2016. Two sites clicked in the map: one dated April 2016 (brush
+on November 16 2015, graded dirt on April 21 2016, a building now), one dated January 2016 (a field on September
+14 2015, dirt on April 14 2016, houses now).
+
+About 6,200 pixels are dated November 13 2015, the first pass with three clear looks before it. That date is
+not reliable. Of the sites looked at, one was a real clearing between August and November 2015; another was
+woods in leaf in August and the same woods bare in November, built on only later. With three summer pictures
+before it and nothing else, leaf fall in woods reads as the ground opening. The where holds for these pixels;
+the month does not on wooded ground. Not fixed.
+
+**A cloud the scene mask missed.** The pass of October 14 2025 is thick cloud over the whole box, and the scene
+mask calls 80% of it bare soil. It dated 417 pixels and showed as an all-white picture in the click panel.
+`dig_months.py` and the panel now leave out a pass or a chip whose blue band is bright all over (median above
+2,500); it is the only such pass of 429. The 2025 and 2026 figures above move slightly with it gone (58% of
+dated pixels fall inside the map year for both).
+
+**Clear pictures in winter and over roofs.** The click panel asked for under 3% of a picture flagged by the
+scene mask. The passes of November 2015 to February 2016 have 6 to 10% of the box flagged as cloud shadow (low
+sun), and white roofs are flagged as cloud in every pass, so built-up spots dated in that winter showed no
+picture. The panel now tries three tests in turn: under 3% flagged at all; under 12% flagged as cloud; the
+least cloud-flagged pass if under 40%. Of 60 pixels dated November 2015, none is left without a before or a
+during picture. The thresholds are choices made here.
+
+**The map.** `dig_months_map.py` starts its ramp at November 2015. The pictures for a click run across the top
+of the window at full width; Clear, or a click on the map below them, puts them away. L and E swap the gray
+backdrop for the latest (December 3 2026) or the earliest (August 5 2015) whole clear pass in color, H hides
+and shows the dig colors, and the colors are a little more see-through than before.
 
 ## 8. Open problems
 

@@ -54,7 +54,8 @@ def series(name, first):
                 ref_mask = ~lit & (np.nanmedian(ndvi[summer], 0) > 0.7)
         with np.errstate(all="ignore"):
             ref = np.nanmedian(ndvi[:, ref_mask], 1)
-        keep = np.isfinite(ref) & (d["snow"] < 0.05)
+        # a pass that is bright all over is cloud the scene mask missed (2025-10-14 at Ashburn is called bare soil)
+        keep = np.isfinite(ref) & (d["snow"] < 0.05) & (np.median(img[..., 2], (1, 2)) < 2500)
         rel.append(np.clip(ndvi[keep][:, lit] / np.maximum(ref[keep, None], 0.2), 0, 1.5))
         days += [q.toordinal() for q, k in zip(dates, keep) if k]
     return np.concatenate(rel), np.array(days)
@@ -62,8 +63,12 @@ def series(name, first):
 
 def date_pixels(name):
     first = np.load(f"data/sites/{name}/area_years.npz")["first"].copy()
+    published = int(first[first > 0].min())  # the first year the published pairs can light
+    ours_early = set()  # years of our own that come before the published ones: both sides of the pair are ours
     for f in sorted(glob.glob(f"data/sites/{name}/now_*.npz")):  # our own years outside the published ones (box_now.py)
         y = int(os.path.basename(f)[4:8])
+        if y < published:
+            ours_early.add(y)
         first[((first == 0) | (first > y)) & np.load(f)["lit"]] = y  # the earliest year a pixel lit is kept
     lit = first > 0
     rel, t = series(name, first)
@@ -76,6 +81,8 @@ def date_pixels(name):
     for k in range(1, len(t)):
         y = dt.date.fromordinal(int(t[k])).year
         cand = (year == y) | (year == y + 1)  # passes of the lit year and the year before it
+        # an early pair of our own runs August to July twice over, so its before year starts two calendar years back
+        cand |= (year == y + 2) & np.isin(year, list(ours_early))
         if not cand.any():
             continue
         i0, i1 = np.searchsorted(t, t[k] - SPAN), np.searchsorted(t, t[k] + SPAN)

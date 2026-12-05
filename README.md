@@ -55,7 +55,8 @@ Results so far are in [FINDINGS.md](FINDINGS.md).
 | `scripts/dig_date_map.py` | A map of when each block was dug: the year map's blocks colored by the date ground work is first seen in the pictures. |
 | `scripts/month_at_block.py` | The month read inside named blocks, period by period, beside ground the year map never lights. |
 | `scripts/dig_months.py` | The month the ground opens for every pixel the year map lights, from the fall in greenness across all clear Sentinel-2 passes. |
-| `dig_months_map.py` | marimo notebook: the dig month of every lit pixel on a lonboard map, viridis with one step per month, filling the window. A click shows before, during and latest Sentinel-2 pictures of the spot. |
+| `dig_months_map.py` | marimo notebook: the dig month of every lit pixel on a lonboard map, viridis with one step per month, filling the window, from November 2015 to the latest pass. A click shows before, during and latest Sentinel-2 pictures of the spot across the top; L and E show the latest and the earliest whole pass, H hides the colors. |
+| `scripts/early_check.py` | What our own 2015/16 against 2016/17 lit over the Ashburn box, set against the greenness in the pictures of the two years. |
 | `scripts/missed_digs.py` | Ground the pictures show cleared, set against what the year map lit: what the map misses. |
 | `scripts/box_squares.py`, `scripts/run_box_landsat.sh`, `scripts/run_box_embed.sh`, `scripts/box_now.py` | Our own latest year over a box: tile it with 1.28 km squares, read Landsat, run the model, score against the last published year and stitch. |
 | `scripts/neighborhood.py` | A first neighborhood test on the lidar squares, and the shipped score averaged over a neighborhood. |
