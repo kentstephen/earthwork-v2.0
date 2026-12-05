@@ -1789,8 +1789,10 @@ picture. The panel now tries three tests in turn: under 3% flagged at all; under
 least cloud-flagged pass if under 40%. Of 60 pixels dated November 2015, none is left without a before or a
 during picture. The thresholds are choices made here.
 
-**The map.** `dig_months_map.py` starts its ramp at November 2015. The pictures for a click run across the top
-of the window at full width; Clear, or a click on the map below them, puts them away. The backdrop is the
+**The map.** `dig_months_map.py` starts its ramp at November 2015. The pictures for a click fill the window, three
+upright panels of 800 m by 1200 m; a yellow bar sits under the first, then the second, then the third, and X or the
+button goes back to the map. The map draws one picture layer only (gray is the same picture without its color):
+under marimo several picture layers share one layer id in the browser and flash from one to another. A hover over dug ground gives its dig date. The backdrop is the
 latest whole clear pass (December 3 2026) in gray. The dig colors sit on the gray backdrop only: Space swaps
 gray with the dig colors for the same pass in color with nothing on it, and back. B goes back and forth between
 that pass and the earliest whole clear one (August 25 2015; the pass of August 5 has a small cloud), in whichever of the two is showing; the two keys do

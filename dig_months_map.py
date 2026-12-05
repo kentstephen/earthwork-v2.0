@@ -5,8 +5,8 @@ own runs of the weights (scripts/box_now.py). The month is read from every clear
 (scripts/dig_months.py). Colors are viridis cut into one step per month, darkest at START, yellow at the latest month. Pixels with a year but no clear month are drawn fainter at the middle of their year.
 
 Click anywhere on the map for three Sentinel-2 pictures of that spot: before the dig date, at it, and the most recent.
-The pictures fill the window; X goes back to the map. A frame goes around one picture at a time, left to right, and
-stays on the last; under them, each date and the time between each pair.
+The pictures fill the window; X goes back to the map. A yellow bar sits under one picture at a time, left to right, and
+stays under the last; under them, each date and the time between each pair.
 The pictures are read from the passes on disk at the moment of the click (up to six years of passes stay in memory,
 about 1.5 GB).
 
@@ -38,7 +38,7 @@ def _():
     import pyproj
     import shapely
     import traitlets
-    from lonboard import BitmapLayer, Map, ScatterplotLayer, SolidPolygonLayer
+    from lonboard import BitmapLayer, Map, SolidPolygonLayer
     from lonboard.basemap import CartoStyle, MaplibreBasemap
     from lonboard.controls import NavigationControl, ScaleControl
     from PIL import Image, ImageDraw
@@ -47,7 +47,7 @@ def _():
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     import dig_months
     return (BitmapLayer, CartoStyle, Image, ImageDraw, Map, MaplibreBasemap, NavigationControl, ScaleControl,
-            ScatterplotLayer, SolidPolygonLayer,
+            SolidPolygonLayer,
             anywidget, base64, dig_months, dt, functools, glob, gpd, io, json, matplotlib, mo, np, os, pyproj, shapely,
             traitlets)
 
@@ -111,8 +111,8 @@ def _(RAMP, STEPS, day, dt, first, gpd, meta, month_of, np, pyproj, shapely, sur
 
 @app.cell
 def _(Image, NAME, base64, glob, io, np):
-    # four backdrops: the most recent and the first pass that cover the whole square clear, each in gray (both
-    # ends of the ramp read on it) and in color.
+    # two backdrops, in color: the most recent and the first pass that cover the whole square clear. The map
+    # draws either one in gray itself (both ends of the ramp read on gray).
     _files = sorted(glob.glob(f"data/sites/{NAME}/passes_*.npz"))
 
     def _url(arr):
@@ -130,11 +130,13 @@ def _(Image, NAME, base64, glob, io, np):
         got = []
         for f in files:
             d = np.load(f)
-            for i in order(range(len(d["dates"]))):
-                scl = d["scl"][i]
-                if (d["snow"][i] < 0.05 and not (scl == 0).any() and np.isin(scl, (1, 8, 9, 10)).mean() < 0.02
-                        and np.median(d["img"][i, ..., 2]) < 2500):
-                    got.append((d["img"][i, ..., :3].astype(np.float32), str(d["dates"][i])))
+            # each array read once: every d["..."] on a compressed file unpacks that whole array again
+            dates, img, scls, snow = d["dates"], d["img"], d["scl"], d["snow"]
+            for i in order(range(len(dates))):
+                scl = scls[i]
+                if (snow[i] < 0.05 and not (scl == 0).any() and np.isin(scl, (1, 8, 9, 10)).mean() < 0.02
+                        and np.median(img[i, ..., 2]) < 2500):
+                    got.append((img[i, ..., :3].astype(np.float32), str(dates[i])))
             if len(got) >= 5:
                 break
         if not got:
@@ -146,11 +148,8 @@ def _(Image, NAME, base64, glob, io, np):
         return np.clip(img / 1e4 / 0.28, 0, 1) ** 0.8, date
 
     _late, _early = _whole(_files[::-1], reversed), _whole(_files, iter)
-    backdrops = {}
-    for _k, (_rgb, _date) in (("latest", _late), ("earliest", _early)):
-        _what = f"the {_k} whole clear Sentinel-2 pass, {_date}"
-        backdrops[_k, False] = (_url((255 * (0.2 + 0.6 * _rgb.mean(-1))).astype(np.uint8)), _what + ", in gray")
-        backdrops[_k, True] = (_url((255 * _rgb).astype(np.uint8)), _what + ", in color")
+    backdrops = {_k: (_url((255 * _rgb).astype(np.uint8)), f"the {_k} whole clear Sentinel-2 pass, {_date}")
+                 for _k, (_rgb, _date) in (("latest", _late), ("earliest", _early))}
     return (backdrops,)
 
 
@@ -206,7 +205,10 @@ def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta,
         rgb = np.clip(pic[..., :3].astype(np.float32) / 1e4 / 0.28, 0, 1) ** 0.8
         im = Image.fromarray((255 * rgb).astype(np.uint8)).resize((CHIP_W * ZOOM, CHIP_H * ZOOM), Image.BICUBIC)
         x, y = (mark[1] + 0.5) * ZOOM, (mark[0] + 0.5) * ZOOM
-        ImageDraw.Draw(im).ellipse([x - 28, y - 28, x + 28, y + 28], outline=(86, 180, 233), width=5)
+        # the spot clicked: a thin, faint white ring
+        over = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        ImageDraw.Draw(over).ellipse([x - 28, y - 28, x + 28, y + 28], outline=(255, 255, 255, 150), width=2)
+        im = Image.alpha_composite(im.convert("RGBA"), over).convert("RGB")
         buf = io.BytesIO()
         im.save(buf, format="JPEG", quality=88)
         return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
@@ -338,10 +340,10 @@ def _(anywidget, traitlets):
         .dm-frames>*{flex:1;min-width:0;height:100%;border-radius:8px}
         .dm-frames img{display:block;width:100%;object-fit:cover}
         .dm-none{display:flex;align-items:center;justify-content:center;background:var(--glass-hi);color:var(--muted);font-size:16px;padding:8px;text-align:center}
-        /* the guide: a frame around one picture at a time, the first, then the second, then the third, where it
-           stays. Under the pictures, each one's label, and the time between two of them on a quiet line. */
-        .dm-frames>.dm-box{position:absolute;top:-6px;bottom:-6px;height:auto;flex:none;border:5px solid var(--cool);border-radius:13px;pointer-events:none;transition:left .7s cubic-bezier(.4,0,.2,1)}
-        .dm-guide{position:relative;display:flex;gap:8px;margin-top:18px;padding-top:38px}
+        /* the guide: a bar (the ramp's yellow) under one picture at a time, the first, then the second, then the
+           third, where it stays. Under it, each picture's label, and the time between two of them on a quiet line. */
+        .dm-frames>.dm-box{position:absolute;top:auto;bottom:-13px;height:6px;flex:none;border-radius:3px;background:#fde725;pointer-events:none;transition:left .45s cubic-bezier(.4,0,.2,1)}
+        .dm-guide{position:relative;display:flex;gap:8px;margin-top:26px;padding-top:38px}
         .dm-ln0{position:absolute;left:0;right:0;top:12px;height:2px;border-radius:1px;background:var(--faint)}
         .dm-stop{flex:1;min-width:0;text-align:center;font-size:19px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.5;transition:opacity .5s}
         .dm-stop.on{opacity:1}
@@ -459,7 +461,7 @@ def _(anywidget, traitlets):
           const bar = el_("div", "dm-bar", "<i></i>");
           const msg = el_("div", "dm-ui dm-msg dm-glass");
           pane.append(pics, bar, msg);
-          const STEP = 2600;  // how long the frame rests on a picture, in ms
+          const STEP = 1600;  // how long the bar rests under a picture, in ms
           let steps = [];
           const showPics = () => {
             const raw = model.get("panel");
@@ -488,14 +490,14 @@ def _(anywidget, traitlets):
             pics.innerHTML = "<div class='dm-ph'><div class='dm-yr'>" + (P.big ? "<b>" + P.big + "</b>" : "") +
               "<span><em>" + P.sub + "</em><br>" + P.note + "</span></div>" +
               "<button class='dm-btn' title='back to the map'>Back to the map <kbd>X</kbd></button></div>" +
-              "<div class='dm-frames'>" + frames + "<i class='dm-box' style='width:calc((100% + 8px) / " + n + " + 4px)'></i></div><div class='dm-guide'>" + guide + "</div>";
-            // the button (and X) empty the panel on the Python side too, which also takes the ring off the map
+              "<div class='dm-frames'>" + frames + "<i class='dm-box' style='width:calc((100% + 8px) / " + n + " - 8px)'></i></div><div class='dm-guide'>" + guide + "</div>";
+            // the button (and X) empty the panel on the Python side too, so the next click on the map reads a new spot
             pics.querySelector("button").onclick = () => { model.set("panel", ""); model.save_changes(); };
             pics.style.display = "flex";
-            // the frame: on the first picture, then one picture to the right every STEP, and it stays on the last
+            // the bar: under the first picture, then one picture to the right every STEP, and it stays under the last
             const box = pics.querySelector(".dm-box"), stops = pics.querySelectorAll(".dm-stop");
             const go = (k) => {
-              box.style.left = "calc((100% + 8px) * " + k + " / " + n + " - 6px)";
+              box.style.left = "calc((100% + 8px) * " + k + " / " + n + ")";
               stops.forEach((s, i) => s.classList.toggle("on", i === k));
             };
             go(0);
@@ -567,19 +569,20 @@ def _(anywidget, traitlets):
 
 @app.cell
 def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NavigationControl, PLACE, RAMP, START, STEPS, ScaleControl,
-      ScatterplotLayer, SolidPolygonLayer, backdrops, colors, corners, gpd, json, known, meta, mo, month_of, np,
-      pictures, pixels, shapely, steps):
-    # Every layer is on the map from the start and only a `visible` flag is flipped, so a swap is a redraw of
-    # what the browser already holds (taking a layer off and putting it back sends its data again, and the dig
-    # colors would arrive after the backdrop). The color pictures lie over the dig colors, so Space is one flag
-    # on one layer and there is no in-between frame: gray latest, gray earliest, dig colors, color latest,
-    # color earliest, ring.
-    _under = {k: BitmapLayer(image=v[0], bounds=corners, visible=k == ("latest", False)) for k, v in backdrops.items()}
+      SolidPolygonLayer, backdrops, colors, corners, json, known, meta, mo, month_of, np, pictures, pixels, steps):
+    # Two layers only: one picture and the dig colors. One picture layer, not one per backdrop: under marimo
+    # every picture layer gets the same layer id in the browser, and deck.gl, which tells layers apart by id,
+    # then mixes several of them up on every redraw (the picture flashes from one to another on a zoom, and the
+    # console fills with "initialization of BitmapLayer({id: 'undefined'})"). So gray is the same picture drawn
+    # without its color (a flag, nothing sent), and the other pass is the same layer given another picture.
+    _GRAY = dict(desaturate=1.0, tint_color=[255, 255, 255])
+    _COLOR = dict(desaturate=0.0, tint_color=[255, 255, 255])
+    _pic = BitmapLayer(image=backdrops["latest"][0], bounds=corners, **_GRAY)
     _dug = SolidPolygonLayer.from_geopandas(pixels, get_fill_color=colors, pickable=True)
-    _ring = []  # the ring at the spot clicked, while its pictures are up
-    _stack = [_under["latest", False], _under["earliest", False], _dug, _under["latest", True], _under["earliest", True]]
+    _stack = [_pic, _dug]
     dig_map = Map(_stack, basemap=MaplibreBasemap(mode="overlaid", style=CartoStyle.DarkMatter),
                   view_state={"longitude": meta["lon"], "latitude": meta["lat"], "zoom": 13.2}, height="100vh",
+                  parameters={"depthCompare": "always"},  # layers draw in stack order, none fights another for the top
                   show_side_panel=False, show_tooltip=True,  # a hover says when; a click brings the pictures
                   # made here, not left to the default: the default controls are made once at import and a second
                   # browser session cannot find them. No full-screen control: F does that for the whole pane.
@@ -604,17 +607,20 @@ def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NavigationControl, PLA
         "sources": "Where: our own runs of the weights for Aug 2015 to Jul 2017 and for 2026, published yearly "
                    "embeddings for 2018 to 2025. Month: every clear Sentinel-2 pass. Pictures: Sentinel-2, 10 m.",
     }
-    _fit = Fit(legend=json.dumps(_legend), shown=backdrops["latest", False][1])
+    _fit = Fit(legend=json.dumps(_legend), shown=backdrops["latest"][1] + ", in gray")
 
-    def _draw(*_):  # which pictures show; the dig colors stay on and a color picture covers them
-        _k = (_fit.which, _fit.in_color)
-        _early = _fit.which == "earliest"
-        _want = {("earliest", False): _early, ("latest", True): _fit.in_color and not _early,
-                 ("earliest", True): _fit.in_color and _early}
-        for _j in sorted(_want, key=lambda j: not _want[j]):  # turn on before turning off, so nothing blinks through
-            if _under[_j].visible != _want[_j]:
-                _under[_j].visible = _want[_j]
-        _fit.shown = backdrops[_k][1]
+    _now = ["latest"]  # the pass the picture layer holds
+
+    def _draw(*_):  # the picture in gray with the dig colors on it, or in color with nothing on it
+        if _now[0] != _fit.which:
+            _now[0] = _fit.which
+            _pic.image = backdrops[_fit.which][0]
+        for _k, _v in (_COLOR if _fit.in_color else _GRAY).items():
+            if getattr(_pic, _k) != _v:
+                setattr(_pic, _k, _v)
+        if _dug.visible == _fit.in_color:
+            _dug.visible = not _fit.in_color
+        _fit.shown = backdrops[_fit.which][1] + (", in color" if _fit.in_color else ", in gray")
 
     _fit.observe(_draw, names=["which", "in_color"])
 
@@ -631,19 +637,7 @@ def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NavigationControl, PLA
             _s = int(np.clip(month_of(_p["dug"]), 0, STEPS - 1))
             _p["steps"] = [_s, _s] if _p["sure"] else [int(v) for v in np.nonzero(_year == _year[_s])[0][[0, -1]]]
         _fit.panel = json.dumps(_p) if _p else ""
-        if _p and "frames" in _p:  # a ring on the map at the spot clicked
-            _spot = gpd.GeoDataFrame(geometry=[shapely.Point(*lonlat)], crs="EPSG:4326")
-            _ring[:] = [ScatterplotLayer.from_geopandas(
-                _spot, filled=False, stroked=True, get_line_color=[86, 180, 233], get_radius=60,
-                line_width_min_pixels=2)]
-            dig_map.layers = _stack + _ring
 
-    def _cleared(change):
-        if not change["new"]:  # no pictures, no ring
-            _ring.clear()
-            dig_map.layers = _stack
-
-    _fit.observe(_cleared, names="panel")
     dig_map.on_click(_clicked)
     mo.vstack([_fit, dig_map], gap=0)
     return (dig_map,)
