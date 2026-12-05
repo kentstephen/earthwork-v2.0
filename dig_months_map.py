@@ -9,7 +9,7 @@ The pictures are read from the passes on disk at the moment of the click (up to 
 about 1.5 GB).
 
 Run: uv run --with marimo --with lonboard --with geopandas --with matplotlib marimo edit dig_months_map.py
-The map opens filling the window. X or Esc goes back to the notebook, F is the browser's full screen.
+The map fills the window. F is the browser's full screen.
 """
 import marimo
 
@@ -37,12 +37,14 @@ def _():
     import traitlets
     from lonboard import BitmapLayer, Map, ScatterplotLayer, SolidPolygonLayer
     from lonboard.basemap import CartoStyle, MaplibreBasemap
+    from lonboard.controls import NavigationControl, ScaleControl
     from PIL import Image, ImageDraw
 
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     import dig_months
-    return (BitmapLayer, CartoStyle, Image, ImageDraw, Map, MaplibreBasemap, ScatterplotLayer, SolidPolygonLayer,
+    return (BitmapLayer, CartoStyle, Image, ImageDraw, Map, MaplibreBasemap, NavigationControl, ScaleControl,
+            ScatterplotLayer, SolidPolygonLayer,
             anywidget, base64, dig_months, dt, functools, glob, gpd, io, json, matplotlib, mo, np, os, pyproj, shapely,
             traitlets)
 
@@ -238,7 +240,7 @@ def _(anywidget, traitlets):
             "<div style='position:relative;height:16px;font-size:11px'>" + ticks + "</div>" +
             "<div style='color:#bbb;margin-top:4px'>" + L.note + "</div>" +
             "<div style='margin-top:8px;display:flex;gap:6px'>" +
-            "<button data-k='x'>X: notebook view</button><button data-k='f'>F: full screen</button></div>";
+            "<button data-k='f'>F: full screen</button></div>";
           box.querySelectorAll("button").forEach((b) => { b.style.cssText =
             "background:#333;color:#eee;border:0;border-radius:4px;padding:3px 8px;font:11px system-ui;cursor:pointer"; });
           pane.appendChild(box);
@@ -269,13 +271,22 @@ def _(anywidget, traitlets):
           };
           model.on("change:panel", showPics);
           showPics();
+          // the map's own box-select button is not used here; it lives in the map widget's shadow root
+          const hideBox = () => pane.querySelectorAll("marimo-anywidget").forEach((w) => {
+            if (!w.shadowRoot || w.shadowRoot.querySelector("#dm-no-bbox")) return;
+            const st = document.createElement("style"); st.id = "dm-no-bbox";
+            st.textContent = "button[aria-label='Select BBox']{display:none!important}";
+            w.shadowRoot.appendChild(st);
+          });
+          hideBox();
+          const hideTimer = setInterval(hideBox, 500);
+          setTimeout(() => clearInterval(hideTimer), 20000);
           const resize = () => setTimeout(() => window.dispatchEvent(new Event("resize")), 40);
           let fit = false;
           const setFit = (on) => {
             fit = on;
             pane.classList.toggle("dm-fit", on);
             document.documentElement.classList.toggle(FIT, on);
-            box.querySelector("[data-k='x']").textContent = on ? "X: notebook view" : "X: fill the window";
             resize();
           };
           const full = () => {
@@ -285,11 +296,8 @@ def _(anywidget, traitlets):
           const onKey = (e) => {
             if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable) return;
             if (e.metaKey || e.ctrlKey || e.altKey) return;
-            if (e.key === "x" || e.key === "X") setFit(!fit);
-            else if (e.key === "Escape" && fit && !document.fullscreenElement) setFit(false);
-            else if (e.key === "f" || e.key === "F") full();
+            if (e.key === "f" || e.key === "F") full();
           };
-          box.querySelector("[data-k='x']").onclick = () => setFit(!fit);
           box.querySelector("[data-k='f']").onclick = full;
           window.addEventListener("keydown", onKey);
           document.addEventListener("fullscreenchange", resize);
@@ -300,6 +308,7 @@ def _(anywidget, traitlets):
             document.documentElement.classList.remove(FIT);
             pane.classList.remove("dm-fit");
             box.remove();
+            clearInterval(hideTimer);
             pics.remove();
             model.off("change:panel", showPics);
           };
@@ -310,7 +319,8 @@ def _(anywidget, traitlets):
 
 
 @app.cell
-def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NAME, RAMP, START, STEPS, ScatterplotLayer,
+def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NAME, NavigationControl, RAMP, START, STEPS, ScaleControl,
+      ScatterplotLayer,
       SolidPolygonLayer, backdrop, backdrop_date, colors, corners, day, gpd, json, meta, mo, pictures, pixels,
       shapely, sure):
     _layers = [
@@ -319,7 +329,10 @@ def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NAME, RAMP, START, STE
     ]
     dig_map = Map(_layers, basemap=MaplibreBasemap(mode="overlaid", style=CartoStyle.DarkMatter),
                   view_state={"longitude": meta["lon"], "latitude": meta["lat"], "zoom": 13.2}, height="100vh",
-                  show_side_panel=False)  # the pictures panel carries the dig date
+                  show_side_panel=False,  # the pictures panel carries the dig date
+                  # made here, not left to the default: the default controls are made once at import and a second
+                  # browser session cannot find them. No full-screen control: F does that for the whole pane.
+                  controls=(NavigationControl(), ScaleControl()))
     _legend = {
         "title": f"{NAME}: when the ground was dug",
         "ramp": ["#%02x%02x%02x" % tuple(int(v) for v in c) for c in RAMP],
