@@ -5,7 +5,8 @@ own runs of the weights (scripts/box_now.py). The month is read from every clear
 (scripts/dig_months.py). Colors are viridis cut into one step per month, darkest at START, yellow at the latest month. Pixels with a year but no clear month are drawn fainter at the middle of their year.
 
 Click anywhere on the map for three Sentinel-2 pictures of that spot: before the dig date, at it, and the most recent.
-A line under them runs left to right through the three dates, with the time between each pair.
+The pictures fill the window; X goes back to the map. A frame goes around one picture at a time, left to right, and
+stays on the last; under them, each date and the time between each pair.
 The pictures are read from the passes on disk at the moment of the click (up to six years of passes stay in memory,
 about 1.5 GB).
 
@@ -156,8 +157,8 @@ def _(Image, NAME, base64, glob, io, np):
 @app.cell
 def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta, np, os, pyproj, sure):
     # before, during and after pictures for a clicked spot, read from the Sentinel-2 passes on disk
-    CHIP = 80    # pixels across a picture (800 m)
-    ZOOM = 4     # each 10 m pixel is drawn this many screen pixels wide
+    CHIP_W, CHIP_H = 80, 120  # pixels across and down a picture (800 m by 1200 m): three of them, upright, fill a wide window
+    ZOOM = 8     # each 10 m pixel is drawn this many screen pixels wide
     REACH = 4    # a click this many pixels from dug ground still counts as that ground
     CLOUDY = (0, 1, 3, 8, 9, 10, 11)  # scene mask classes that spoil a picture
     CLOUD = (0, 1, 8, 9, 10)  # the same without shadow and snow: low winter sun gets flagged as shadow over buildings
@@ -203,9 +204,9 @@ def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta,
 
     def _png(pic, mark):
         rgb = np.clip(pic[..., :3].astype(np.float32) / 1e4 / 0.28, 0, 1) ** 0.8
-        im = Image.fromarray((255 * rgb).astype(np.uint8)).resize((CHIP * ZOOM, CHIP * ZOOM), Image.BICUBIC)
+        im = Image.fromarray((255 * rgb).astype(np.uint8)).resize((CHIP_W * ZOOM, CHIP_H * ZOOM), Image.BICUBIC)
         x, y = (mark[1] + 0.5) * ZOOM, (mark[0] + 0.5) * ZOOM
-        ImageDraw.Draw(im).ellipse([x - 14, y - 14, x + 14, y + 14], outline=(86, 180, 233), width=3)
+        ImageDraw.Draw(im).ellipse([x - 28, y - 28, x + 28, y + 28], outline=(86, 180, 233), width=5)
         buf = io.BytesIO()
         im.save(buf, format="JPEG", quality=88)
         return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
@@ -222,8 +223,8 @@ def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta,
             if len(rr):
                 k = np.argmin((rr + max(r - REACH, 0) - r) ** 2 + (cc + max(c - REACH, 0) - c) ** 2)
                 r, c = int(rr[k] + max(r - REACH, 0)), int(cc[k] + max(c - REACH, 0))
-        r0, c0 = int(np.clip(r - CHIP // 2, 0, n - CHIP)), int(np.clip(c - CHIP // 2, 0, n - CHIP))
-        win = (slice(r0, r0 + CHIP), slice(c0, c0 + CHIP))
+        r0, c0 = int(np.clip(r - CHIP_H // 2, 0, n - CHIP_H)), int(np.clip(c - CHIP_W // 2, 0, n - CHIP_W))
+        win = (slice(r0, r0 + CHIP_H), slice(c0, c0 + CHIP_W))
         t0, t1 = dt.date(min(_files), 1, 1).toordinal(), dt.date(max(_files), 12, 31).toordinal()
         if day[r, c]:
             dug = int(day[r, c])
@@ -248,7 +249,7 @@ def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta,
                            "day": int(got[0]) if got else 0, "key": label == "During",
                            "src": _png(got[1], (r - r0, c - c0)) if got else ""})
         return {"big": big, "sub": sub, "frames": frames, "dug": dug, "sure": bool(sure[r, c]),
-                "note": f"Sentinel-2, 10 m pixels, {CHIP * 10} m across. The ring is the spot clicked."}
+                "note": f"Sentinel-2, 10 m pixels, {CHIP_W * 10} m by {CHIP_H * 10} m."}
     return (pictures,)
 
 
@@ -324,32 +325,28 @@ def _(anywidget, traitlets):
         .dm-btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;border:1px solid var(--line);background:transparent;border-radius:8px;font-size:12.5px}
         .dm-btn:hover{border-color:rgba(255,255,255,.3);background:var(--sel)}
         .dm-btn.on{background:var(--text);color:var(--on);border-color:var(--text)}
-        /* the pictures for a click: a strip across the top, as wide as the window */
-        .dm-pics{position:absolute;left:0;right:0;top:0;z-index:10001;display:none;padding:14px 16px 12px;border-radius:0 0 12px 12px;border-width:0 0 1px 0;background:var(--glass)}
-        .dm-ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:12px}
+        /* the pictures for a click fill the window, upright, side by side; X or the button goes back to the map */
+        .dm-pics{position:absolute;inset:0;z-index:10001;display:none;flex-direction:column;padding:18px 20px 16px;border:0;border-radius:0;background:#121417}
+        .dm-ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px}
         .dm-ph .dm-yr{margin-top:0}
-        .dm-ph .dm-yr b{font-size:40px}
+        .dm-ph .dm-yr b{font-size:64px}
+        .dm-ph .dm-yr span{font-size:16px;padding-bottom:3px}
+        .dm-ph .dm-btn{height:36px;padding:0 14px;font-size:15px}
+        .dm-ph .dm-btn kbd{font-size:12px}
         .dm-ph .dm-yr span em{font-style:normal;color:var(--text)}
-        .dm-frames{display:flex;gap:8px}
-        .dm-frames>*{flex:1;min-width:0;height:min(calc((100vw - 48px) / 3), 52vh);border-radius:6px}
+        .dm-frames{position:relative;display:flex;gap:8px;flex:1;min-height:0}
+        .dm-frames>*{flex:1;min-width:0;height:100%;border-radius:8px}
         .dm-frames img{display:block;width:100%;object-fit:cover}
-        .dm-none{display:flex;align-items:center;justify-content:center;background:var(--glass-hi);color:var(--muted);font-size:12.5px;padding:8px;text-align:center}
-        /* the guide under the pictures: one line that fills slowly from left to right, once, and stays full;
-           a stop under each picture and the time between two pictures appear as the fill reaches them */
-        .dm-guide{position:relative;display:flex;gap:8px;margin-top:10px;padding-top:24px}
-        .dm-trk{position:absolute;left:0;right:7px;top:3px;height:12px;overflow:hidden;pointer-events:none}
-        .dm-ln0,.dm-ln{position:absolute;left:0;right:0;top:4.5px;height:3px;border-radius:2px}
-        .dm-ln0{background:var(--faint)}
-        .dm-ln{background:var(--cool);transform-origin:left center;animation:dm-draw 6s linear both}
-        .dm-tip{position:absolute;right:1px;top:4.5px;width:9px;height:9px;border-top:2px solid var(--cool);border-right:2px solid var(--cool);transform:rotate(45deg);animation:dm-in .3s ease-out 6s both}
-        .dm-stop{flex:1;min-width:0;text-align:center;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .dm-stop b{color:var(--text);font-weight:600;margin-right:6px}
-        .dm-dot{position:absolute;top:4px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--cool);animation:dm-in .3s ease-out both}
-        .dm-dot.key{top:2px;width:14px;height:14px;margin-left:-7px;box-shadow:0 0 0 4px rgba(86,180,233,.28)}
-        .dm-dot.none{background:#1b1e22;border:2px solid var(--cool)}
-        .dm-gap{position:absolute;top:0;height:18px;transform:translateX(-50%);padding:0 9px;border-radius:9px;background:#1b1e22;border:1px solid var(--line);font-size:11px;line-height:16px;color:var(--text);white-space:nowrap;animation:dm-in .3s ease-out both}
-        @keyframes dm-draw{from{transform:scaleX(0)}}
-        @keyframes dm-in{from{opacity:0}}
+        .dm-none{display:flex;align-items:center;justify-content:center;background:var(--glass-hi);color:var(--muted);font-size:16px;padding:8px;text-align:center}
+        /* the guide: a frame around one picture at a time, the first, then the second, then the third, where it
+           stays. Under the pictures, each one's label, and the time between two of them on a quiet line. */
+        .dm-frames>.dm-box{position:absolute;top:-6px;bottom:-6px;height:auto;flex:none;border:5px solid var(--cool);border-radius:13px;pointer-events:none;transition:left .7s cubic-bezier(.4,0,.2,1)}
+        .dm-guide{position:relative;display:flex;gap:8px;margin-top:18px;padding-top:38px}
+        .dm-ln0{position:absolute;left:0;right:0;top:12px;height:2px;border-radius:1px;background:var(--faint)}
+        .dm-stop{flex:1;min-width:0;text-align:center;font-size:19px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.5;transition:opacity .5s}
+        .dm-stop.on{opacity:1}
+        .dm-stop b{color:var(--text);font-weight:600;margin-right:9px}
+        .dm-gap{position:absolute;top:0;height:26px;transform:translateX(-50%);padding:0 13px;border-radius:13px;background:#1b1e22;border:1px solid var(--line);font-size:14.5px;line-height:24px;color:var(--text);white-space:nowrap}
         /* reading: a running bar at the top and a note at the bottom */
         .dm-bar{position:absolute;left:0;right:0;top:0;height:3px;z-index:10002;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .3s}
         .dm-bar.busy{opacity:1}
@@ -357,7 +354,7 @@ def _(anywidget, traitlets):
         @keyframes dm-run{0%{left:-28%}100%{left:100%}}
         .dm-msg{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;z-index:10002;font-size:13px;color:var(--muted);padding:6px 11px;display:none;max-width:min(520px,calc(100% - 24px));background:var(--glass)}
         .dm-msg.err{color:#e69f00;user-select:text}
-        @media (prefers-reduced-motion:reduce){.dm-ln,.dm-tip,.dm-dot,.dm-gap{animation:none}.dm-bar i{animation:none;left:0;width:100%}}
+        @media (prefers-reduced-motion:reduce){.dm-box,.dm-stop{transition:none}.dm-bar i{animation:none;left:0;width:100%}}
         `;
         // the map's own controls live in the map widget's shadow root: the same glass there, and its
         // box-select button, not used here, hidden
@@ -427,8 +424,7 @@ def _(anywidget, traitlets):
             "<div class='dm-row'><span class='dm-lab'>Pass</span><div class='dm-seg' data-k='b'><button data-v='latest'>Latest</button>" +
             "<button data-v='earliest'>Earliest</button></div><kbd>B</kbd></div>" +
             "<p class='dm-sub dm-more' data-k='shown' style='margin:0'></p>" +
-            "<div class='dm-row dm-more' style='margin-top:2px'><button class='dm-btn' data-k='f'>Full screen <kbd>F</kbd></button>" +
-            "<button class='dm-btn' data-k='src'>Sources</button></div>" +
+            "<div class='dm-row dm-more' style='margin-top:2px'><button class='dm-btn' data-k='src'>Sources</button></div>" +
             "<p class='dm-sub dm-more' data-k='srcs' style='display:none'>" + L.sources + "</p>" +
             "</div></div>");
           pane.appendChild(card);
@@ -463,9 +459,12 @@ def _(anywidget, traitlets):
           const bar = el_("div", "dm-bar", "<i></i>");
           const msg = el_("div", "dm-ui dm-msg dm-glass");
           pane.append(pics, bar, msg);
+          const STEP = 2600;  // how long the frame rests on a picture, in ms
+          let steps = [];
           const showPics = () => {
             const raw = model.get("panel");
             const P = raw ? JSON.parse(raw) : null;
+            steps.forEach(clearTimeout); steps = [];
             bar.classList.toggle("busy", !!(P && P.loading));
             msg.classList.toggle("err", !!(P && P.error));
             msg.textContent = P && P.loading ? "Reading the Sentinel-2 passes for this spot" : P && P.error ? P.error : "";
@@ -478,22 +477,29 @@ def _(anywidget, traitlets):
             const n = P.frames.length;
             const frames = P.frames.map((f) => f.src ? "<img src='" + f.src + "' alt='" + f.label + ", " + f.date + "'>"
               : "<div class='dm-none'>No clear picture yet</div>").join("");
-            // a stop under the middle of each picture; between two dated pictures, the time from one to the next
+            // between two dated pictures, the time from one to the next, at the gap between them
             const at = (k) => "calc((100% + 8px) * " + (k + 0.5) + " / " + n + " - 4px)";
-            let guide = "<div class='dm-trk'><i class='dm-ln0'></i><i class='dm-ln'></i></div><i class='dm-tip'></i>";
+            let guide = "<i class='dm-ln0'></i>";
             P.frames.forEach((f, k) => {
-              guide += "<i class='dm-dot" + (f.key ? " key" : "") + (f.src ? "" : " none") + "' style='left:" + at(k) + ";animation-delay:" + (6 * (k + 0.5) / n).toFixed(2) + "s'></i>";
               const g = P.frames[k + 1];
-              if (g && f.day && g.day) guide += "<span class='dm-gap' style='left:" + at(k + 0.5) + ";animation-delay:" + (6 * (k + 1) / n).toFixed(2) + "s'>" + span(g.day - f.day) + " later</span>";
+              if (g && f.day && g.day) guide += "<span class='dm-gap' style='left:" + at(k + 0.5) + "'>" + span(g.day - f.day) + " later</span>";
             });
             guide += P.frames.map((f) => "<div class='dm-stop'><b>" + f.label + "</b>" + (f.date || "no picture") + "</div>").join("");
             pics.innerHTML = "<div class='dm-ph'><div class='dm-yr'>" + (P.big ? "<b>" + P.big + "</b>" : "") +
               "<span><em>" + P.sub + "</em><br>" + P.note + "</span></div>" +
-              "<button class='dm-btn' title='put the pictures away (a click on the map below them does the same)'>Clear</button></div>" +
-              "<div class='dm-frames'>" + frames + "</div><div class='dm-guide'>" + guide + "</div>";
-            // Clear empties the panel on the Python side too, which also takes the ring off the map
+              "<button class='dm-btn' title='back to the map'>Back to the map <kbd>X</kbd></button></div>" +
+              "<div class='dm-frames'>" + frames + "<i class='dm-box' style='width:calc((100% + 8px) / " + n + " + 4px)'></i></div><div class='dm-guide'>" + guide + "</div>";
+            // the button (and X) empty the panel on the Python side too, which also takes the ring off the map
             pics.querySelector("button").onclick = () => { model.set("panel", ""); model.save_changes(); };
-            pics.style.display = "block";
+            pics.style.display = "flex";
+            // the frame: on the first picture, then one picture to the right every STEP, and it stays on the last
+            const box = pics.querySelector(".dm-box"), stops = pics.querySelectorAll(".dm-stop");
+            const go = (k) => {
+              box.style.left = "calc((100% + 8px) * " + k + " / " + n + " - 6px)";
+              stops.forEach((s, i) => s.classList.toggle("on", i === k));
+            };
+            go(0);
+            for (let k = 1; k < n; k++) steps.push(setTimeout(() => go(k), STEP * k));
           };
           model.on("change:panel", showPics);
           showPics();
@@ -531,15 +537,15 @@ def _(anywidget, traitlets):
           // blur after a click, or Space would press the focused button a second time
           q("s").querySelectorAll("button").forEach((b) => { b.onclick = () => { b.blur(); setColor(b.dataset.v === "1"); }; });
           q("b").querySelectorAll("button").forEach((b) => { b.onclick = () => { b.blur(); setWhich(b.dataset.v); }; });
-          q("f").onclick = (e) => { e.currentTarget.blur(); full(); };
           const onKey = (e) => {
             if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable) return;
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (e.key === "f" || e.key === "F") full();
             if (e.key === " ") { e.preventDefault(); setColor(!model.get("in_color")); }
             if (e.key === "b" || e.key === "B") setWhich(model.get("which") === "latest" ? "earliest" : "latest");
+            if ((e.key === "x" || e.key === "X") && model.get("panel")) { model.set("panel", ""); model.save_changes(); }
           };
-          const onFull = () => { q("f").classList.toggle("on", !!document.fullscreenElement); resize(); };
+          const onFull = () => resize();  // F has no button on the card; the key still works
           window.addEventListener("keydown", onKey);
           document.addEventListener("fullscreenchange", onFull);
           setFit(true);
@@ -548,7 +554,7 @@ def _(anywidget, traitlets):
             document.removeEventListener("fullscreenchange", onFull);
             document.documentElement.classList.remove(FIT);
             pane.classList.remove("dm-fit");
-            clearInterval(styleTimer);
+            clearInterval(styleTimer); steps.forEach(clearTimeout);
             card.remove(); pics.remove(); bar.remove(); msg.remove();
             model.off("change:panel", showPics);
             model.off("change:which", showState); model.off("change:in_color", showState); model.off("change:shown", showState);
