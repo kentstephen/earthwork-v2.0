@@ -20,7 +20,11 @@ Checks printed per site:
 - per period of 2026, the distance from the same season of 2025, at lit pixels and at the rest.
 
 Run: uv run python scripts/month_read.py <name> [<name> ...]
+For two past years in place of 2025 and 2026p: MONTH_YEARS=2020,2021 (both made by inputs.py from the published
+run's own scenes, so their periods line up one to one, and the yearly pair is ours against ours). To leave radar
+out of both years where a square has none: MONTH_SENSORS=sentinel2_l2a,landsat.
 """
+import os
 import json
 import sys
 import time
@@ -38,7 +42,9 @@ from embed import deq, embed, quantize, sample_of
 from score import CUT
 from score import score as dig
 
-USE = ("sentinel2_l2a", "sentinel1", "landsat")
+USE = tuple(os.environ.get("MONTH_SENSORS", "sentinel2_l2a,sentinel1,landsat").split(","))
+BEFORE, AFTER = os.environ.get("MONTH_YEARS", "2025,2026p").split(",")
+SHIFT = 1 if AFTER.endswith("p") else 0  # a year ending Dec 1 starts one period before the calendar year
 SENSORS = ("s2", "s1", "landsat")
 CAP_MB = 20  # the most this script may write per site
 PEAK = [0.0]  # GPU memory held at the end of a run, before the cache is emptied (GB)
@@ -170,9 +176,9 @@ def main():
     t0 = time.time()
     for i, name in enumerate(sys.argv[1:]):
         print(f"== {name}", flush=True)
-        y25, m25, p25, pub = run(enc, name, "2025", check=i == 0)
-        y26, m26, p26, _ = run(enc, name, "2026p", check=False)
-        lit = inner & (dig(pub, y26)[0] > CUT)
+        y25, m25, p25, pub = run(enc, name, BEFORE, check=i == 0)
+        y26, m26, p26, _ = run(enc, name, AFTER, check=False)
+        lit = inner & (dig(pub if BEFORE == "2025" else y25, y26)[0] > CUT)
         rest = inner & ~lit
         print(f"   lit by the yearly model: {lit.sum()} of {inner.sum()} inner pixels ({lit.sum() / inner.sum():.1%}); "
               f"periods read: 2025 {len(m25)}, 2026p {len(m26)}; {time.time() - t0:.0f} s", flush=True)
@@ -190,15 +196,15 @@ def main():
         print(f"   {'2026 period':<12} {'against':<12} {'lit: distance':>14} {'rest: distance':>15} {'lit: dig':>9} {'rest: dig':>10}")
         sq_d, sq_s = (np.full((128, 128, 12), 255, np.uint8) for _ in range(2))  # 255 = period not read
         med = lambda v, m: f"{np.median(v[m]):.3f}" if m.any() else "    -"
-        for p in range(1, 12):
-            if p not in m26 or p - 1 not in m25:
+        for p in range(SHIFT, 12):
+            if p not in m26 or p - SHIFT not in m25:
                 print(f"   {p26[p]:<12} (a sensor gap, not read)")
                 continue
-            d = dist(m25[p - 1], m26[p])
-            s = dig(m25[p - 1], m26[p])[0]
+            d = dist(m25[p - SHIFT], m26[p])
+            s = dig(m25[p - SHIFT], m26[p])[0]
             share = lambda m: f"{(s[m] > CUT).mean():.0%}" if m.any() else "-"
             sq_d[..., p], sq_s[..., p] = np.clip(d * 254, 0, 254).round(), np.clip(s * 254, 0, 254).round()
-            print(f"   {p26[p]:<12} {p25[p - 1]:<12} {med(d, lit):>14} {med(d, rest):>15} {share(lit):>9} {share(rest):>10}")
+            print(f"   {p26[p]:<12} {p25[p - SHIFT]:<12} {med(d, lit):>14} {med(d, rest):>15} {share(lit):>9} {share(rest):>10}")
 
         # the squeezed form, for every pixel: two numbers a period (distance from the same season of 2025, and the
         # digging score of that pair), one byte each

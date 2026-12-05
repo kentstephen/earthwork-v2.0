@@ -48,6 +48,20 @@ def load(name):
     return np.concatenate(img), dates, crop
 
 
+def find_blocks(first):
+    """[(tag, year, mask)]: connected patches of one first-lit year, MIN_PX or more, shrunk by a pixel; the tag is the
+    year and a letter, largest first."""
+    blocks = []
+    for yr in sorted(set(first[first > 0].tolist())):
+        lab, k = ndimage.label(first == yr)
+        for i in range(1, k + 1):
+            m = ndimage.binary_erosion(lab == i)
+            if (lab == i).sum() >= MIN_PX and m.sum() >= MIN_PX // 2:
+                blocks.append((yr, m))
+    blocks.sort(key=lambda b: (b[0], -b[1].sum()))
+    return [(f"{yr}{'abcdefgh'[sum(1 for q in blocks[:b] if q[0] == yr)]}", yr, m) for b, (yr, m) in enumerate(blocks)]
+
+
 def main():
     name = sys.argv[1]
     only = sys.argv[2] if len(sys.argv) > 2 else None
@@ -68,21 +82,13 @@ def main():
     haze = np.array([np.median(v[fields]) for v in blue])  # a hazy or thinly clouded pass is bright in blue everywhere
     t = np.array([d.toordinal() for d in dates])
 
-    blocks = []
-    for yr in sorted(set(first[first > 0].tolist())):
-        lab, k = ndimage.label(first == yr)
-        for i in range(1, k + 1):
-            m = ndimage.binary_erosion(lab == i)
-            if (lab == i).sum() >= MIN_PX and m.sum() >= MIN_PX // 2:
-                blocks.append((yr, m))
-    blocks.sort(key=lambda b: (b[0], -b[1].sum()))
+    blocks = find_blocks(first)
     print(f"== {name}: {len(dates)} passes without snow, {dates[0]} to {dates[-1]}; {len(blocks)} blocks of {MIN_PX} px or more")
     print("   block  map year      ha   last green   first bare   turns uneven   lidar moved, unchanged   center (row, col of the crop)")
 
     summers = []
     out, fig, ax = [], *plt.subplots(len(blocks), 1, figsize=(15, 2.5 * len(blocks)), squeeze=False)
-    for b, (yr, m) in enumerate(blocks):
-        tag = f"{yr}{'abcdefgh'[sum(1 for q in blocks[:b] if q[0] == yr)]}"
+    for b, (tag, yr, m) in enumerate(blocks):
         if only and tag != only:
             continue
         nd = np.array([np.median(v[m]) for v in ndvi])

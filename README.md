@@ -13,6 +13,15 @@ later dates, checks that they match the published
 [OlmoEarth v1.3 embeddings](https://source.coop/olmoearth/olmoearth-v1-3-embeddings) where both exist, and scores
 digging, grading and building between a published year and a self-made later one.
 
+## The core idea: keep more integers
+
+The published embedding keeps one set of integers per pixel per year. Inside the model the twelve periods of the
+year stay separate until the last step, which blends them into that one set. This project also runs the last step
+once per period, with the same weights and no retraining, and keeps a small extra set of integers per period beside
+the yearly one. The yearly integers say where something changed and in which year; the extra per-period integers
+carry the seasons and the month; Sentinel-2 pictures check both. The scripts call this the month read
+(`scripts/month_read.py`).
+
 Results so far are in [FINDINGS.md](FINDINGS.md).
 
 ## What is here
@@ -43,6 +52,8 @@ Results so far are in [FINDINGS.md](FINDINGS.md).
 | `scripts/all_passes.py` | Every usable Sentinel-2 pass over a square, year by year, to date digging to the month by the pictures. |
 | `scripts/block_months.py` | The month the ground opens in each block of the year map, from the greenness of every clear pass, with picture strips (any block over any dates), one summer picture a year per block, and the lidar's share of each block. |
 | `scripts/now_picture.py` | Our own latest year at a square against the published 2025, with and without radar, beside the Sentinel-2 mosaics of both years. |
+| `scripts/dig_date_map.py` | A map of when each block was dug: the year map's blocks colored by the date ground work is first seen in the pictures. |
+| `scripts/month_at_block.py` | The month read inside named blocks, period by period, beside ground the year map never lights. |
 | `scripts/neighborhood.py` | A first neighborhood test on the lidar squares, and the shipped score averaged over a neighborhood. |
 | `scripts/smoke.py` | Checks that the model loads and that the local attention matches the package's reference. |
 

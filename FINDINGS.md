@@ -3,6 +3,23 @@
 Experimental notes, developed with Claude. Small test squares at a handful of sites; every number is provisional.
 All times US Eastern. Last updated 2026-12-04.
 
+## The core idea: keep more integers
+
+The published embedding keeps one set of integers per pixel per year. Inside the model the twelve periods of that
+year stay separate until the very last step, which blends them into the one yearly set. This project runs that last
+step once per period as well, with the same weights and no retraining, and keeps a small extra set of integers for
+each period next to the yearly one. Those extra integers are where the seasons and the month of a change live; the
+yearly set alone cannot give them back. In the scripts and in the sections below this is called the month read
+(`scripts/month_read.py`).
+
+How the pieces fit:
+
+| Question | Answered by | State |
+|---|---|---|
+| Where, and in which year | the yearly integers, published through 2025 and made by us after | works, checked against lidar and pictures |
+| Which month | the extra per-period integers, each period compared with the same period a year earlier, read only where the yearly integers already show a change | exact on a planted change; on real digging right at one DeKalb block (Aug 2021) and wrong at one square (a field gone fallow in 2026) |
+| The check on both | every clear Sentinel-2 pass, read by eye | dated every DeKalb block to within one to three weeks |
+
 ## Summary
 
 - The open OlmoEarth v1.3 Base weights run on a laptop (Apple M3 Max, MPS) and reproduce the published 2025
@@ -28,6 +45,11 @@ All times US Eastern. Last updated 2026-12-04.
   10-day period when the model is given 10-day periods. On real imagery this dates a change at pixels the yearly
   model already lit and does not find one by itself; at 10 days the imagery, not the model, is the limit
   (section 7, last three parts).
+- One area in depth, the DeKalb, Illinois data center campus: the yearly integers give 13 blocks, of which 9 hold
+  real ground work in or within a year of the year given, 2 are real but misdated and 2 are false; the pictures
+  date each real block to the month; our own 2026 lights the ground being graded this year; and the extra
+  per-period integers switch on in August 2021 at a block the pictures show cleared on August 1 2021
+  (section 7, "One area in depth").
 - The digging model was retested on a rebuilt 27-site teaching set. A neighborhood model does not beat the per-pixel
   one, and no candidate beats the shipped recipe at ranking dug ground (mean AP .610 across held-out sites). Teaching
   farms and marsh as ground nobody dug cuts their false alarms (marsh 21.3% to 0.2%, farm 4.1% to 1.8%) at almost
@@ -1610,9 +1632,50 @@ no lidar after 2025 to count against.
 The month read here (`scripts/month_read.py` with radar left out of both years, 55 s, peak 9.9 GB,
 `results/month_read_dekalb-south.log`) does not date anything. Read one period at a time against the same season
 of 2025, the digging model lights the ground the yearly pair leaves dark almost as often as the ground it lights:
-January 88% of lit ground and 52% of the rest, September 100% and 94%, May 1% and 5%. Row crops differ too much
-between the same month of two years for a single period to be read this way; the month has to come from the
-pictures, as above.
+January 88% of lit ground and 52% of the rest, September 100% and 94%, May 1% and 5%. At this square a single period cannot be read this way; the next two parts say why, and show a block
+where it can.
+
+The month read for a past year, at the block with the sharpest picture date (2021a and 2022c, one field: standing
+crop Jul 24 2021, cleared Aug 1, graded Aug 6). A 1.28 km square on it, 2020 and 2021 both made by us from the
+published run's own scenes, radar left out of both (the catalog has two radar periods in 2021 and none in 2020):
+`inputs.py dekalb-2021 41.8943 -88.7354 <year> 128`, `landsat_l1.py`, then `MONTH_YEARS=2020,2021
+MONTH_SENSORS=sentinel2_l2a,landsat month_read.py dekalb-2021` (55 s, peak 9.9 GB, 264 Landsat window reads) and
+`scripts/month_at_block.py dekalb dekalb-2021 2021a 2022c`. Each 30-day period of 2021 is read against the same
+period of 2020; share over the cut inside the block and on ground the year map never lights:
+
+| Period from | Block | Never-lit ground |
+|---|---|---|
+| Jan 6 | 38% | 0% |
+| Feb 5 | 32% | 3% |
+| Mar 7 | 6% | 12% |
+| Apr 6 | 9% | 6% |
+| May 6 | 4% | 3% |
+| Jun 5 | 4% | 3% |
+| Jul 5 | 7% | 5% |
+| Aug 4 | 99% | 6% |
+| Sep 3 | 98% | 5% |
+| Oct 3 | 100% | 100% |
+| Nov 2 | 100% | 3% |
+| Dec 2 | 100% | 9% |
+
+The block switches on in the period starting Aug 4 2021 and stays on; the pictures put the clearing at Aug 1. So
+here the weights give the same month as the pictures. Two flaws in the same table: October lights everything, the
+never-lit ground included (cause not looked into), and a third of the block lights in January and February, six
+months before anything happened.
+
+The same per-block read on the 2026 square (`month_at_block.py dekalb dekalb-south 2020c`) shows why the first try
+failed there: ground the year map never lights is quiet through May 2026 (0% to 14%) and then lights 24% in June,
+60% in July and 99% to 100% in August and September. That is the field in the south of the square, which grew a
+crop in 2025 and stands half fallow in 2026. A field changing use sets off the single-period read, though the
+yearly pair leaves it dark. So the month read worked at one block and failed at one square: one for one, not yet a
+rule either way. What it would take to trust it: more blocks with a picture date, and a way to tell a period that
+lights everything (October 2021) from a real start, such as asking that the block stay lit in the periods after
+while the never-lit ground around it does not.
+
+Dates in one place: `results/dig_dates_dekalb.csv` (per block, the last clear pass with plain ground and the first
+with ground work, read by eye; 2020b and 2020e start with 2019a on Sep 26 2019, 2022b is the least sure).
+`scripts/dig_date_map.py dekalb` draws them: `results/dig_date_map_dekalb.png`, the blocks filled in viridis by
+the date ground work is first seen, the two false alarms as dotted outlines. Only blocks of 5 ha or more are on it.
 
 ## 8. Open problems
 
