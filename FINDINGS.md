@@ -1677,6 +1677,46 @@ with ground work, read by eye; 2020b and 2020e start with 2019a on Sep 26 2019, 
 `scripts/dig_date_map.py dekalb` draws them: `results/dig_date_map_dekalb.png`, the blocks filled in viridis by
 the date ground work is first seen, the two false alarms as dotted outlines. Only blocks of 5 ha or more are on it.
 
+### A second area: Ashburn, Virginia, mapped by month
+
+Ashburn is dense data center ground with no crop fields, so it has little of the seasonal noise of DeKalb. Two
+squares: a first 5.12 km one (`ashburn`, center 39.02, -77.46) and then a box of 8.96 km (`ashburn-box`, center
+39.0067755, -77.454495, 896 px, covering -77.504935, 38.974887 to -77.404055, 39.038664).
+
+**The map.** `area_history.py` and `area_years.py` give the first-lit year from the published embeddings (5.12 km
+square: 14.9% lit in some year, compact building-sized blocks; box: 10.0%). `all_passes.py` pulls every clear
+Sentinel-2 pass (5.12 km square: 414 passes, 921 MB, 16 min; box, 2017 to 2026: 417 passes, 2.8 GB, 19 min) and
+now saves each pass's scene mask. `dig_months.py` dates every lit pixel on its own: greenness divided by the
+greenness of never-lit vegetated ground in the same pass, then the pass, within the lit year and the year before,
+where the mean of the year before minus the mean of the year after is largest. In the 5.12 km square 82% of the
+39,166 lit pixels get a month (a fall of .25 or more); 83 to 89% of those fall inside their map year for 2018 to
+2020, 60 to 74% for 2021 to 2024, 48% for 2025 (no 2026 passes were on disk for that run). Pixels in one block
+mostly land on the same month. No date has been checked against a picture strip yet. `dig_months_map.py` (marimo,
+lonboard 0.17) draws one square per pixel in viridis cut into one step per month, over a gray Sentinel-2 backdrop,
+filling the window.
+
+**What the map misses** (`missed_digs.py`, 5.12 km square, `results/missed_digs_ashburn.png`). Ground green in
+2017 and cleared by 2025, judged from the pictures alone: 230 ha, 94.7% lit by the year map; a lower cut adds 1 to
+3 points. Ground already open dirt in summer 2017 (low greenness, red well above blue; a rough rule): 115 ha, 27%
+on the map; the nine sites of 3 ha or more are 10 to 50% lit. The first pair of years is 2017 to 2018, so a site
+already open in 2017 has no undisturbed year to be compared with. 44% of lit pixels show no fall in greenness, and
+63% of those were not green to begin with (bare ground that got built on): a year, no month.
+
+**Before 2017.** Planetary Computer over Ashburn: Sentinel-2 on 15 days from August to December 2015 (none mostly
+clear in October) and 66 days in 2016 (every month); Sentinel-1 on 2 days in August to December 2015, 2 in January
+to August 2016, 2 to 3 a month from September 2016; Landsat every month. A year from August 2015 can be run
+through the weights without radar; its partner should be our own year over the same months, also without radar.
+Not run.
+
+**Our own 2026 over the box.** The box is tiled by 42 squares of 1.28 km (`box_squares.py`, rows from pixel 93);
+each gets our own inputs to December 1 2026, Landsat Level-1 windows (`run_box_landsat.sh`, 132 reads a square,
+12 of 12 periods), and the model (`run_box_embed.sh`, about 50 s and 13 to 15 GB a square for two sensor sets).
+The published 2025 used all three sensors in all 12 periods here; ours has radar in 11 of 12. `box_now.py` scores
+published 2025 against ours and stitches the squares. With the first 14 squares done, 1.1% of the ground lit, and
+the outer 320 m of squares lit no more than their middles (1.0% against 1.4%), so the seams add no false alarms
+there. The remaining squares, the null check (ours 2025 against published 2025) and the months for 2026 are not
+done at the time of writing.
+
 ## 8. Open problems
 
 - **Xiong'an does not reproduce.** The 2.56 km square crosses a Sentinel-2 tile edge (T50SLJ covers 79% of it,

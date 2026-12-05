@@ -112,7 +112,7 @@ def main():
         runs = []
     if "landsat" in d:
         runs += [(f"S2+S1+Landsat ({src})", "start", ("sentinel2_l2a", "sentinel1", "landsat")),
-                 (f"S2+Landsat ({src})", "start", ("sentinel2_l2a", "landsat"))][:1 if os.environ.get("ONLY_FULL") else 2]
+                 (f"S2+Landsat ({src})", "start", ("sentinel2_l2a", "landsat"))][:1 if os.environ.get("ONLY_FULL") == "1" else 2]
     for label, how, use in runs:
         t = time.time()
         e = embed(enc, sample_of(d, meta["periods"], how, dev, use))
