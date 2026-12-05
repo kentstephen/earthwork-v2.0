@@ -1790,9 +1790,11 @@ least cloud-flagged pass if under 40%. Of 60 pixels dated November 2015, none is
 during picture. The thresholds are choices made here.
 
 **The map.** `dig_months_map.py` starts its ramp at November 2015. The pictures for a click run across the top
-of the window at full width; Clear, or a click on the map below them, puts them away. L and E swap the gray
-backdrop for the latest (December 3 2026) or the earliest (August 5 2015) whole clear pass in color, H hides
-and shows the dig colors, and the colors are a little more see-through than before.
+of the window at full width; Clear, or a click on the map below them, puts them away. The backdrop is the
+latest whole clear pass (December 3 2026) in gray. The dig colors sit on the gray backdrop only: Space swaps
+gray with the dig colors for the same pass in color with nothing on it, and back. B goes back and forth between
+that pass and the earliest whole clear one (August 25 2015; the pass of August 5 has a small cloud), in whichever of the two is showing; the two keys do
+not touch each other, and the colors are a little more see-through than before.
 
 ## 8. Open problems
 

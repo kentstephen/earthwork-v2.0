@@ -105,8 +105,8 @@ def _(RAMP, STEPS, day, dt, first, gpd, meta, month_of, np, pyproj, shapely, sur
 
 @app.cell
 def _(Image, NAME, base64, glob, io, np):
-    # three backdrops. gray: the least hazy summer pass of the latest year, so both ends of the ramp read on it.
-    # latest and earliest: the most recent and the first pass that cover the whole square clear, in color.
+    # four backdrops: the most recent and the first pass that cover the whole square clear, each in gray (both
+    # ends of the ramp read on it) and in color.
     _files = sorted(glob.glob(f"data/sites/{NAME}/passes_*.npz"))
 
     def _url(arr):
@@ -115,27 +115,36 @@ def _(Image, NAME, base64, glob, io, np):
         return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
     def _whole(files, order):
-        """(picture, date) of the first pass in this order with no gap, no snow and next to no cloud."""
+        """(picture, date) of the first pass in this order with no gap, no snow and no cloud.
+
+        The scene mask flags white roofs as cloud in every pass, so it cannot tell a small cloud from a roof. A
+        cloud is here today and gone tomorrow: the first five passes the mask lets through are set against their
+        own pixel-by-pixel median, and the first with next to nothing brighter than that median is taken (the
+        least such if none)."""
+        got = []
         for f in files:
             d = np.load(f)
             for i in order(range(len(d["dates"]))):
                 scl = d["scl"][i]
                 if (d["snow"][i] < 0.05 and not (scl == 0).any() and np.isin(scl, (1, 8, 9, 10)).mean() < 0.02
                         and np.median(d["img"][i, ..., 2]) < 2500):
-                    rgb = np.clip(d["img"][i, ..., :3].astype(np.float32) / 1e4 / 0.28, 0, 1) ** 0.8
-                    return _url((255 * rgb).astype(np.uint8)), str(d["dates"][i])
-        raise SystemExit("no whole clear pass on disk")
+                    got.append((d["img"][i, ..., :3].astype(np.float32), str(d["dates"][i])))
+            if len(got) >= 5:
+                break
+        if not got:
+            raise SystemExit("no whole clear pass on disk")
+        got = got[:5]
+        usual = np.median([g[0][..., 2] for g in got], 0)
+        extra = [(g[0][..., 2] > usual + 1500).mean() for g in got]  # 0.6% with one small cloud, 0.1% with none
+        img, date = got[next((k for k, e in enumerate(extra) if e < 0.0015), int(np.argmin(extra)))]
+        return np.clip(img / 1e4 / 0.28, 0, 1) ** 0.8, date
 
-    _d = np.load(_files[-1])
-    _summer = [i for i, s in enumerate(_d["dates"]) if 6 <= int(str(s)[5:7]) <= 9] or list(range(len(_d["dates"])))
-    _i = min(_summer, key=lambda i: np.median(_d["img"][i, ..., 2]))
-    _g = np.clip(_d["img"][_i, ..., :3].astype(np.float32).mean(-1) / 1e4 / 0.28, 0, 1) ** 0.8
     _late, _early = _whole(_files[::-1], reversed), _whole(_files, iter)
-    backdrops = {
-        "gray": (_url((255 * (0.2 + 0.6 * _g)).astype(np.uint8)), f"Sentinel-2, {_d['dates'][_i]}, in gray"),
-        "latest": (_late[0], f"the latest whole clear Sentinel-2 pass, {_late[1]}"),
-        "earliest": (_early[0], f"the earliest whole clear Sentinel-2 pass, {_early[1]}"),
-    }
+    backdrops = {}
+    for _k, (_rgb, _date) in (("latest", _late), ("earliest", _early)):
+        _what = f"the {_k} whole clear Sentinel-2 pass, {_date}"
+        backdrops[_k, False] = (_url((255 * (0.2 + 0.6 * _rgb.mean(-1))).astype(np.uint8)), _what + ", in gray")
+        backdrops[_k, True] = (_url((255 * _rgb).astype(np.uint8)), _what + ", in color")
     return (backdrops,)
 
 
@@ -243,8 +252,8 @@ def _(anywidget, traitlets):
         """Legend and the fit-to-window switch for the map shown beside it in the same cell."""
         legend = traitlets.Unicode("{}").tag(sync=True)
         panel = traitlets.Unicode("").tag(sync=True)  # the pictures for the last click, as JSON
-        view = traitlets.Unicode("gray").tag(sync=True)  # the backdrop: gray, latest or earliest
-        colors_on = traitlets.Bool(True).tag(sync=True)  # the dig colors shown
+        which = traitlets.Unicode("latest").tag(sync=True)  # the backdrop pass: latest or earliest
+        in_color = traitlets.Bool(False).tag(sync=True)  # the backdrop in color; gray otherwise
         shown = traitlets.Unicode("").tag(sync=True)  # what the backdrop is, for the legend
         _esm = """
         const FIT = "dm-fit-on";
@@ -279,8 +288,8 @@ def _(anywidget, traitlets):
             "<div style='color:#bbb;margin-top:4px'>" + L.note + "</div>" +
             "<div data-k='shown' style='color:#eee;margin-top:4px'></div>" +
             "<div style='margin-top:8px;display:flex;gap:6px;flex-wrap:wrap'>" +
-            "<button data-k='l'>L: latest picture</button><button data-k='e'>E: earliest picture</button>" +
-            "<button data-k='h'>H: hide colors</button><button data-k='f'>F: full screen</button></div>";
+            "<button data-k='s'>Space: color picture</button><button data-k='b'>B: earliest picture</button>" +
+            "<button data-k='f'>F: full screen</button></div>";
           box.querySelectorAll("button").forEach((b) => { b.style.cssText =
             "background:#333;color:#eee;border:0;border-radius:4px;padding:3px 8px;font:11px system-ui;cursor:pointer"; });
           pane.appendChild(box);
@@ -335,29 +344,31 @@ def _(anywidget, traitlets):
             if (document.fullscreenElement) document.exitFullscreen();
             else (pane.requestFullscreen || pane.webkitRequestFullscreen).call(pane);
           };
-          // L and E swap the gray backdrop for the latest or the earliest whole pass in color (again: back to gray);
-          // H takes the dig colors off and puts them back. The map itself is redrawn on the Python side.
-          const setView = (v) => { model.set("view", model.get("view") === v ? "gray" : v); model.save_changes(); };
-          const flipColors = () => { model.set("colors_on", !model.get("colors_on")); model.save_changes(); };
+          // Two switches that do not touch each other. Space: the gray backdrop with the dig colors on it, or
+          // the same pass in color with nothing on it. B: the latest whole pass or the earliest. The map itself
+          // is redrawn on the Python side.
+          const space = () => { model.set("in_color", !model.get("in_color")); model.save_changes(); };
+          const flipB = () => { model.set("which", model.get("which") === "latest" ? "earliest" : "latest"); model.save_changes(); };
           const showState = () => {
             box.querySelector("[data-k='shown']").textContent = "Backdrop: " + model.get("shown") + ".";
             const on = "#5b6ee1", off = "#333";
-            box.querySelector("[data-k='l']").style.background = model.get("view") === "latest" ? on : off;
-            box.querySelector("[data-k='e']").style.background = model.get("view") === "earliest" ? on : off;
-            box.querySelector("[data-k='h']").textContent = model.get("colors_on") ? "H: hide colors" : "H: show colors";
+            const color = model.get("in_color"), early = model.get("which") === "earliest";
+            box.querySelector("[data-k='s']").style.background = color ? on : off;
+            box.querySelector("[data-k='s']").textContent = color ? "Space: dig colors" : "Space: color picture";
+            box.querySelector("[data-k='b']").style.background = early ? on : off;
+            box.querySelector("[data-k='b']").textContent = early ? "B: latest picture" : "B: earliest picture";
           };
-          model.on("change:view", showState); model.on("change:colors_on", showState); model.on("change:shown", showState);
+          model.on("change:which", showState); model.on("change:in_color", showState); model.on("change:shown", showState);
           showState();
-          box.querySelector("[data-k='l']").onclick = () => setView("latest");
-          box.querySelector("[data-k='e']").onclick = () => setView("earliest");
-          box.querySelector("[data-k='h']").onclick = flipColors;
+          // blur after a click, or Space would press the focused button a second time
+          box.querySelector("[data-k='s']").onclick = (e) => { e.currentTarget.blur(); space(); };
+          box.querySelector("[data-k='b']").onclick = (e) => { e.currentTarget.blur(); flipB(); };
           const onKey = (e) => {
             if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable) return;
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (e.key === "f" || e.key === "F") full();
-            if (e.key === "l" || e.key === "L") setView("latest");
-            if (e.key === "e" || e.key === "E") setView("earliest");
-            if (e.key === "h" || e.key === "H") flipColors();
+            if (e.key === " ") { e.preventDefault(); space(); }
+            if (e.key === "b" || e.key === "B") flipB();
           };
           box.querySelector("[data-k='f']").onclick = full;
           window.addEventListener("keydown", onKey);
@@ -372,7 +383,7 @@ def _(anywidget, traitlets):
             clearInterval(hideTimer);
             pics.remove();
             model.off("change:panel", showPics);
-            model.off("change:view", showState); model.off("change:colors_on", showState); model.off("change:shown", showState);
+            model.off("change:which", showState); model.off("change:in_color", showState); model.off("change:shown", showState);
           };
         }
         export default { render };
@@ -385,10 +396,16 @@ def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NAME, NavigationContro
       ScatterplotLayer,
       SolidPolygonLayer, backdrops, colors, corners, day, gpd, json, meta, mo, pictures, pixels,
       shapely, sure):
-    _under = {k: BitmapLayer(image=v[0], bounds=corners) for k, v in backdrops.items()}
+    # Every layer is on the map from the start and only a `visible` flag is flipped, so a swap is a redraw of
+    # what the browser already holds (taking a layer off and putting it back sends its data again, and the dig
+    # colors would arrive after the backdrop). The color pictures lie over the dig colors, so Space is one flag
+    # on one layer and there is no in-between frame: gray latest, gray earliest, dig colors, color latest,
+    # color earliest, ring.
+    _under = {k: BitmapLayer(image=v[0], bounds=corners, visible=k == ("latest", False)) for k, v in backdrops.items()}
     _dug = SolidPolygonLayer.from_geopandas(pixels, get_fill_color=colors, pickable=True)
     _ring = []  # the ring at the spot clicked, while its pictures are up
-    dig_map = Map([_under["gray"], _dug], basemap=MaplibreBasemap(mode="overlaid", style=CartoStyle.DarkMatter),
+    _stack = [_under["latest", False], _under["earliest", False], _dug, _under["latest", True], _under["earliest", True]]
+    dig_map = Map(_stack, basemap=MaplibreBasemap(mode="overlaid", style=CartoStyle.DarkMatter),
                   view_state={"longitude": meta["lon"], "latitude": meta["lat"], "zoom": 13.2}, height="100vh",
                   show_side_panel=False,  # the pictures panel carries the dig date
                   # made here, not left to the default: the default controls are made once at import and a second
@@ -403,13 +420,19 @@ def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NAME, NavigationContro
                 f"but no clear month. "
                 f"Click anywhere for pictures before, during and after; click Clear or the map below them to put them away.",
     }
-    _fit = Fit(legend=json.dumps(_legend), shown=backdrops["gray"][1])
+    _fit = Fit(legend=json.dumps(_legend), shown=backdrops["latest", False][1])
 
-    def _draw(*_):  # backdrop, then the dig colors unless hidden, then the ring
-        _fit.shown = backdrops[_fit.view][1]
-        dig_map.layers = [_under[_fit.view]] + ([_dug] if _fit.colors_on else []) + _ring
+    def _draw(*_):  # which pictures show; the dig colors stay on and a color picture covers them
+        _k = (_fit.which, _fit.in_color)
+        _early = _fit.which == "earliest"
+        _want = {("earliest", False): _early, ("latest", True): _fit.in_color and not _early,
+                 ("earliest", True): _fit.in_color and _early}
+        for _j in sorted(_want, key=lambda j: not _want[j]):  # turn on before turning off, so nothing blinks through
+            if _under[_j].visible != _want[_j]:
+                _under[_j].visible = _want[_j]
+        _fit.shown = backdrops[_k][1]
 
-    _fit.observe(_draw, names=["view", "colors_on"])
+    _fit.observe(_draw, names=["which", "in_color"])
 
     def _clicked(lonlat):
         if _fit.panel:  # the pictures are up: a click on the map below them puts them away
@@ -426,12 +449,12 @@ def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NAME, NavigationContro
             _ring[:] = [ScatterplotLayer.from_geopandas(
                 _spot, filled=False, stroked=True, get_line_color=[0, 229, 255], get_radius=60,
                 line_width_min_pixels=2)]
-            _draw()
+            dig_map.layers = _stack + _ring
 
     def _cleared(change):
         if not change["new"]:  # no pictures, no ring
             _ring.clear()
-            _draw()
+            dig_map.layers = _stack
 
     _fit.observe(_cleared, names="panel")
     dig_map.on_click(_clicked)
