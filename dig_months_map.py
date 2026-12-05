@@ -205,9 +205,9 @@ def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta,
         rgb = np.clip(pic[..., :3].astype(np.float32) / 1e4 / 0.28, 0, 1) ** 0.8
         im = Image.fromarray((255 * rgb).astype(np.uint8)).resize((CHIP_W * ZOOM, CHIP_H * ZOOM), Image.BICUBIC)
         x, y = (mark[1] + 0.5) * ZOOM, (mark[0] + 0.5) * ZOOM
-        # the spot clicked: a thin, faint white ring
+        # the spot clicked: a thin ring in the yellow of the bar under the pictures
         over = Image.new("RGBA", im.size, (0, 0, 0, 0))
-        ImageDraw.Draw(over).ellipse([x - 28, y - 28, x + 28, y + 28], outline=(255, 255, 255, 150), width=2)
+        ImageDraw.Draw(over).ellipse([x - 28, y - 28, x + 28, y + 28], outline=(253, 231, 37, 255), width=2)
         im = Image.alpha_composite(im.convert("RGBA"), over).convert("RGB")
         buf = io.BytesIO()
         im.save(buf, format="JPEG", quality=88)
@@ -277,7 +277,9 @@ def _(anywidget, traitlets):
         const CSS = HIDE.map((t) => "html." + FIT + " [data-testid='" + t + "']").join(",") +
           ",html." + FIT + " div[class*='top-[25vh]']{display:none!important}html." + FIT + "{overflow:hidden}" + `
         .dm-pane{--glass:rgba(26,29,33,.92);--card:rgba(26,29,33,.8);--glass-hi:#23272c;--line:rgba(255,255,255,.12);--text:#e6e9ec;--muted:#9ba5af;--faint:rgba(255,255,255,.18);--cool:#56b4e9;--sel:rgba(255,255,255,.08);--on:#15181b;position:relative}
-        .dm-pane.dm-fit{position:fixed!important;inset:0;z-index:9999;margin:0;padding:0;max-width:none;background:#0e0e0e}
+        .dm-pane.dm-fit{position:fixed!important;inset:0;z-index:9999;margin:0;padding:0;max-width:none;background:#0e0e0e;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important}
+        .dm-pane:focus,.dm-pane:focus-within,.dm-pane :not(button):focus,.dm-pane :not(button):focus-visible{outline:0!important}
+        .dm-pane.dm-fit :is(marimo-anywidget,.maplibregl-map,.maplibregl-canvas){outline:0!important;box-shadow:none!important}
         .dm-ui{color:var(--text);font:14px/1.45 "Instrument Sans",ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
         .dm-ui,.dm-ui *{box-sizing:border-box}
         .dm-ui button{font:inherit;color:inherit}
@@ -422,7 +424,7 @@ def _(anywidget, traitlets):
             "<p class='dm-sub dm-more'>" + L.note + "</p>" +
             "<div class='dm-rows'>" +
             "<div class='dm-row'><span class='dm-lab'>Show</span><div class='dm-seg' data-k='s'><button data-v='0'>Dig dates</button>" +
-            "<button data-v='1'>Color picture</button></div><kbd>Space</kbd></div>" +
+            "<button data-v='1'>TCI</button></div><kbd>Space</kbd></div>" +
             "<div class='dm-row'><span class='dm-lab'>Pass</span><div class='dm-seg' data-k='b'><button data-v='latest'>Latest</button>" +
             "<button data-v='earliest'>Earliest</button></div><kbd>B</kbd></div>" +
             "<p class='dm-sub dm-more' data-k='shown' style='margin:0'></p>" +
@@ -570,17 +572,29 @@ def _(anywidget, traitlets):
 @app.cell
 def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NavigationControl, PLACE, RAMP, START, STEPS, ScaleControl,
       SolidPolygonLayer, backdrops, colors, corners, json, known, meta, mo, month_of, np, pictures, pixels, steps):
-    # Two layers only: one picture and the dig colors. One picture layer, not one per backdrop: under marimo
-    # every picture layer gets the same layer id in the browser, and deck.gl, which tells layers apart by id,
-    # then mixes several of them up on every redraw (the picture flashes from one to another on a zoom, and the
-    # console fills with "initialization of BitmapLayer({id: 'undefined'})"). So gray is the same picture drawn
-    # without its color (a flag, nothing sent), and the other pass is the same layer given another picture.
+    # Three layers: the two backdrop pictures, both in the browser from the start, and the dig colors. B only
+    # flips which picture is visible, so nothing is sent and the swap has no wait. Gray is the same picture
+    # drawn without its color (a flag).
+    # Each layer needs its own id for that. lonboard names a layer from its widget model's id, which marimo
+    # does not give, so every picture layer would get the deck.gl id "undefined" and deck.gl, which tells
+    # layers apart by id, would mix them up on every redraw (the picture flashes from one to the other on a
+    # zoom). The map's script is read here and given a counter to fall back on where the model id is missing.
+    _js = Map._esm.read_text() if hasattr(Map._esm, "read_text") else str(Map._esm)
+    _id = "this.model.model_id"
+    _own = '(this.model.model_id??(this.__dmId??=("dm-layer-"+(globalThis.__dmLayers=(globalThis.__dmLayers||0)+1))))'
+    _view = "baseViewProps(){return{id:"
+    _js = _js.replace(_id, _own).replace(_view + _own, _view + _id)  # layers only: the view keeps its id
+
+    class _Map(Map):
+        _esm = _js
+
     _GRAY = dict(desaturate=1.0, tint_color=[255, 255, 255])
     _COLOR = dict(desaturate=0.0, tint_color=[255, 255, 255])
-    _pic = BitmapLayer(image=backdrops["latest"][0], bounds=corners, **_GRAY)
+    _pics = {_k: BitmapLayer(image=backdrops[_k][0], bounds=corners, visible=_k == "latest", **_GRAY)
+             for _k in ("earliest", "latest")}
     _dug = SolidPolygonLayer.from_geopandas(pixels, get_fill_color=colors, pickable=True)
-    _stack = [_pic, _dug]
-    dig_map = Map(_stack, basemap=MaplibreBasemap(mode="overlaid", style=CartoStyle.DarkMatter),
+    _stack = [*_pics.values(), _dug]
+    dig_map = _Map(_stack, basemap=MaplibreBasemap(mode="overlaid", style=CartoStyle.DarkMatter),
                   view_state={"longitude": meta["lon"], "latitude": meta["lat"], "zoom": 13.2}, height="100vh",
                   parameters={"depthCompare": "always"},  # layers draw in stack order, none fights another for the top
                   show_side_panel=False, show_tooltip=True,  # a hover says when; a click brings the pictures
@@ -609,15 +623,14 @@ def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NavigationControl, PLA
     }
     _fit = Fit(legend=json.dumps(_legend), shown=backdrops["latest"][1] + ", in gray")
 
-    _now = ["latest"]  # the pass the picture layer holds
-
     def _draw(*_):  # the picture in gray with the dig colors on it, or in color with nothing on it
-        if _now[0] != _fit.which:
-            _now[0] = _fit.which
-            _pic.image = backdrops[_fit.which][0]
         for _k, _v in (_COLOR if _fit.in_color else _GRAY).items():
-            if getattr(_pic, _k) != _v:
-                setattr(_pic, _k, _v)
+            for _p in _pics.values():
+                if getattr(_p, _k) != _v:
+                    setattr(_p, _k, _v)
+        for _k in sorted(_pics, key=lambda k: k != _fit.which):  # the wanted pass on first, then the other off
+            if _pics[_k].visible != (_k == _fit.which):
+                _pics[_k].visible = _k == _fit.which
         if _dug.visible == _fit.in_color:
             _dug.visible = not _fit.in_color
         _fit.shown = backdrops[_fit.which][1] + (", in color" if _fit.in_color else ", in gray")
