@@ -5,11 +5,13 @@ own runs of the weights (scripts/box_now.py). The month is read from every clear
 (scripts/dig_months.py). Colors are viridis cut into one step per month, darkest at START, yellow at the latest month. Pixels with a year but no clear month are drawn fainter at the middle of their year.
 
 Click anywhere on the map for three Sentinel-2 pictures of that spot: before the dig date, at it, and the most recent.
+A line under them runs left to right through the three dates, with the time between each pair.
 The pictures are read from the passes on disk at the moment of the click (up to six years of passes stay in memory,
 about 1.5 GB).
 
 Run: uv run --with marimo --with lonboard --with geopandas --with matplotlib marimo edit dig_months_map.py
-The map fills the window. F is the browser's full screen.
+The map fills the window. F is the browser's full screen, Space swaps the dig colors for the color picture, B the
+latest pass for the earliest. The cards take their look from the earlier earthwork maps.
 """
 import marimo
 
@@ -52,8 +54,9 @@ def _():
 @app.cell
 def _():
     NAME = "ashburn-box"  # a square made by scripts/area_history.py, area_years.py and all_passes.py
+    PLACE = "Ashburn, Virginia"  # how the legend names it
     START = (2015, 11)    # the darkest color: the first month the pictures can date a dig
-    return NAME, START
+    return NAME, PLACE, START
 
 
 @app.cell
@@ -93,14 +96,16 @@ def _(RAMP, STEPS, day, dt, first, gpd, meta, month_of, np, pyproj, shapely, sur
     _dates = [dt.date.fromordinal(int(v)) for v in day[_r, _c]]
     _ok = sure[_r, _c]
     pixels = gpd.GeoDataFrame(
-        {"dug": [d.strftime("%b %Y") if k else f"{d.year}, month not clear" for d, k in zip(_dates, _ok)],
-         "first lit in the yearly embeddings": first[_r, _c].astype(int)},
+        # what the tooltip says on a hover: the dig date as near as it can be put, and how it was dated
+        {"Dug": [d.strftime("%B %Y") if k else f"{d.year}, month not clear" for d, k in zip(_dates, _ok)],
+         "Dated by": np.where(_ok, "Sentinel-2 passes, to the month", "the yearly embeddings, to the year")},
         geometry=shapely.polygons(np.stack([_lon, _lat], -1)), crs="EPSG:4326")
-    _m = np.clip([month_of(v) for v in day[_r, _c]], 0, STEPS - 1)
-    colors = np.concatenate([RAMP[_m], np.where(_ok, 205, 100)[:, None]], 1).astype(np.uint8)
+    steps = np.clip([month_of(v) for v in day[_r, _c]], 0, STEPS - 1)  # the color step (month) of every pixel
+    known = _ok                                                        # its month is clear
+    colors = np.concatenate([RAMP[steps], np.where(known, 205, 100)[:, None]], 1).astype(np.uint8)
     corners = [list(_to.transform(_x0 + _a * i + _b * j, _y0 + _d * i + _e * j))
                for i, j in ((0, meta["size"]), (0, 0), (meta["size"], 0), (meta["size"], meta["size"]))]
-    return colors, corners, pixels
+    return colors, corners, known, pixels, steps
 
 
 @app.cell
@@ -200,13 +205,13 @@ def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta,
         rgb = np.clip(pic[..., :3].astype(np.float32) / 1e4 / 0.28, 0, 1) ** 0.8
         im = Image.fromarray((255 * rgb).astype(np.uint8)).resize((CHIP * ZOOM, CHIP * ZOOM), Image.BICUBIC)
         x, y = (mark[1] + 0.5) * ZOOM, (mark[0] + 0.5) * ZOOM
-        ImageDraw.Draw(im).ellipse([x - 14, y - 14, x + 14, y + 14], outline=(0, 229, 255), width=2)
+        ImageDraw.Draw(im).ellipse([x - 14, y - 14, x + 14, y + 14], outline=(86, 180, 233), width=3)
         buf = io.BytesIO()
         im.save(buf, format="JPEG", quality=88)
         return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
     def pictures(lon, lat):
-        """The panel for a click: a title and three dated pictures. None when the click is off the square."""
+        """The panel for a click: the dig date and three dated pictures. None when the click is off the square."""
         x, y = _to_xy.transform(lon, lat)
         c, r = np.linalg.solve([[_a, _b], [_d, _e]], [x - _x0, y - _y0])
         r, c, n = int(np.floor(r)), int(np.floor(c)), day.shape[0]
@@ -223,12 +228,12 @@ def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta,
         if day[r, c]:
             dug = int(day[r, c])
             when = dt.date.fromordinal(dug)
-            title = (f"Dug {when.strftime('%B %Y')}" if sure[r, c]
-                     else f"Dug in {int(first[r, c])}, month not clear (pictures taken around midyear)")
+            big, sub = ((when.strftime("%b %Y"), "The ground here was dug") if sure[r, c] else
+                        (str(int(first[r, c])), "Dug this year, month not clear (pictures from around midyear)"))
             asks = [("Before", dug - 90, dug - 420, dug - 45, t0), ("During", dug, dug, dug + 75, dug - 30),
                     ("Latest", t1, dug + 76, t1, dug + 76)]  # after: the most recent clear picture
         else:
-            title = "No digging on the map here"
+            dug, big, sub = 0, "", "No digging on the map here"
             mid = (t0 + t1) // 2
             asks = [("First year", t0 + 200, t0, t0 + 365, t0), ("Midway", mid, mid - 200, mid + 200, t0),
                     ("Latest", t1, t1 - 365, t1, t0)]
@@ -240,8 +245,9 @@ def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta,
             elif got is None:
                 got = _pick(win, target, max(wide_lo, t0), min(hi + 75, t1))
             frames.append({"label": label, "date": dt.date.fromordinal(got[0]).strftime("%b %-d, %Y") if got else "",
+                           "day": int(got[0]) if got else 0, "key": label == "During",
                            "src": _png(got[1], (r - r0, c - c0)) if got else ""})
-        return {"title": title, "frames": frames,
+        return {"big": big, "sub": sub, "frames": frames, "dug": dug, "sure": bool(sure[r, c]),
                 "note": f"Sentinel-2, 10 m pixels, {CHIP * 10} m across. The ring is the spot clicked."}
     return (pictures,)
 
@@ -249,93 +255,258 @@ def _(Image, ImageDraw, NAME, base64, day, dt, first, functools, glob, io, meta,
 @app.cell
 def _(anywidget, traitlets):
     class Fit(anywidget.AnyWidget):
-        """Legend and the fit-to-window switch for the map shown beside it in the same cell."""
+        """The cards over the map shown beside it in the same cell: legend, switches, the click pictures.
+
+        The look is the earlier earthwork maps': see-through dark cards, Instrument Sans, keys on the buttons."""
         legend = traitlets.Unicode("{}").tag(sync=True)
         panel = traitlets.Unicode("").tag(sync=True)  # the pictures for the last click, as JSON
         which = traitlets.Unicode("latest").tag(sync=True)  # the backdrop pass: latest or earliest
         in_color = traitlets.Bool(False).tag(sync=True)  # the backdrop in color; gray otherwise
         shown = traitlets.Unicode("").tag(sync=True)  # what the backdrop is, for the legend
-        _esm = """
+        _esm = r"""
         const FIT = "dm-fit-on";
         const HIDE = ["notebook-actions-dropdown", "cell-actions-button", "drag-button", "expand-output-button",
           "fullscreen-output-button", "chrome-sidebar", "chrome-footer", "chrome-controls-top-right",
           "chrome-controls-bottom-right"];
+        const FONTS = "https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap";
+        const CHEV = "<svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>";
+        const MON = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+        const CSS = HIDE.map((t) => "html." + FIT + " [data-testid='" + t + "']").join(",") +
+          ",html." + FIT + " div[class*='top-[25vh]']{display:none!important}html." + FIT + "{overflow:hidden}" + `
+        .dm-pane{--glass:rgba(26,29,33,.92);--card:rgba(26,29,33,.8);--glass-hi:#23272c;--line:rgba(255,255,255,.12);--text:#e6e9ec;--muted:#9ba5af;--faint:rgba(255,255,255,.18);--cool:#56b4e9;--sel:rgba(255,255,255,.08);--on:#15181b;position:relative}
+        .dm-pane.dm-fit{position:fixed!important;inset:0;z-index:9999;margin:0;padding:0;max-width:none;background:#0e0e0e}
+        .dm-ui{color:var(--text);font:14px/1.45 "Instrument Sans",ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+        .dm-ui,.dm-ui *{box-sizing:border-box}
+        .dm-ui button{font:inherit;color:inherit}
+        .dm-ui button:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
+        .dm-ui kbd{font:10.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 4px}
+        .dm-glass{background:var(--card);backdrop-filter:blur(18px) saturate(1.15);-webkit-backdrop-filter:blur(18px) saturate(1.15);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.35)}
+        /* the legend card, bottom left */
+        .dm-card{position:absolute;left:12px;bottom:12px;z-index:10000;width:300px;max-width:calc(100% - 24px);padding:9px 12px 11px}
+        .dm-hd{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+        .dm-hd .t{font-size:13px;font-weight:600;white-space:nowrap}
+        .dm-hramp{flex:1;height:7px;min-width:40px;border-radius:3px;visibility:hidden}
+        .dm-cb{flex:0 0 auto;border:0;background:none;color:var(--muted);cursor:pointer;width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin-right:-5px}
+        .dm-cb:hover{background:var(--sel);color:var(--text)}
+        .dm-cb svg{transition:transform .15s}
+        .dm-card.collapsed{width:auto;padding:5px 9px 5px 12px}
+        .dm-card.collapsed .dm-cb svg{transform:rotate(-90deg)}
+        .dm-card.collapsed .dm-body{display:none}
+        .dm-card.collapsed .dm-hramp{visibility:visible;width:90px;flex:none}
+        /* while the pictures are up the card keeps to its bars and switches, so it fits under them */
+        .dm-card.tight .dm-more{display:none!important}
+        .dm-yr{display:flex;align-items:flex-end;gap:12px;margin-top:10px}
+        .dm-yr b{font-size:46px;line-height:.86;font-weight:600;letter-spacing:-.035em;font-stretch:88%;white-space:nowrap}
+        .dm-yr span{font-size:12.5px;color:var(--muted);line-height:1.35;padding-bottom:1px}
+        .dm-cap{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin:13px 0 4px}
+        .dm-cap em{font-style:normal;color:var(--text)}
+        .dm-bars{display:block;width:100%;height:50px}
+        .dm-bars rect{fill:rgb(230,233,236)}
+        .dm-bars .f{fill-opacity:.22}
+        .dm-bars .s{fill-opacity:.62}
+        .dm-bars rect.hit{fill:var(--cool);fill-opacity:1}
+        .dm-rampw{position:relative;margin-top:2px}
+        .dm-ramp{display:flex;height:8px;border-radius:3px;overflow:hidden}
+        .dm-ramp i{flex:1}
+        .dm-at{position:absolute;top:-3px;bottom:-3px;min-width:3px;border-radius:2px;background:var(--cool);display:none}
+        .dm-ticks{position:relative;height:15px;margin-top:3px;font-size:10.5px;color:var(--muted)}
+        .dm-ticks span{position:absolute;top:0;transform:translateX(-50%)}
+        .dm-ticks i{position:absolute;top:-3px;width:1px;height:3px;background:var(--faint)}
+        .dm-sub{font-size:11.5px;line-height:1.4;color:var(--muted);margin:6px 0 0}
+        .dm-rows{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+        .dm-row{display:flex;align-items:center;gap:8px}
+        .dm-lab{font-size:12px;color:var(--muted);min-width:46px}
+        .dm-seg{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:9px;flex:1}
+        .dm-seg button{flex:1;border:0;background:none;color:var(--muted);padding:2px 8px;border-radius:7px;cursor:pointer;font-size:12.5px;white-space:nowrap}
+        .dm-seg button:hover{color:var(--text)}
+        .dm-seg button.on{background:var(--text);color:var(--on)}
+        .dm-row>kbd{min-width:42px;text-align:center}
+        .dm-btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;border:1px solid var(--line);background:transparent;border-radius:8px;font-size:12.5px}
+        .dm-btn:hover{border-color:rgba(255,255,255,.3);background:var(--sel)}
+        .dm-btn.on{background:var(--text);color:var(--on);border-color:var(--text)}
+        /* the pictures for a click: a strip across the top, as wide as the window */
+        .dm-pics{position:absolute;left:0;right:0;top:0;z-index:10001;display:none;padding:14px 16px 12px;border-radius:0 0 12px 12px;border-width:0 0 1px 0;background:var(--glass)}
+        .dm-ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:12px}
+        .dm-ph .dm-yr{margin-top:0}
+        .dm-ph .dm-yr b{font-size:40px}
+        .dm-ph .dm-yr span em{font-style:normal;color:var(--text)}
+        .dm-frames{display:flex;gap:8px}
+        .dm-frames>*{flex:1;min-width:0;height:min(calc((100vw - 48px) / 3), 52vh);border-radius:6px}
+        .dm-frames img{display:block;width:100%;object-fit:cover}
+        .dm-none{display:flex;align-items:center;justify-content:center;background:var(--glass-hi);color:var(--muted);font-size:12.5px;padding:8px;text-align:center}
+        /* the guide under the pictures: one line that fills slowly from left to right, once, and stays full;
+           a stop under each picture and the time between two pictures appear as the fill reaches them */
+        .dm-guide{position:relative;display:flex;gap:8px;margin-top:10px;padding-top:24px}
+        .dm-trk{position:absolute;left:0;right:7px;top:3px;height:12px;overflow:hidden;pointer-events:none}
+        .dm-ln0,.dm-ln{position:absolute;left:0;right:0;top:4.5px;height:3px;border-radius:2px}
+        .dm-ln0{background:var(--faint)}
+        .dm-ln{background:var(--cool);transform-origin:left center;animation:dm-draw 6s linear both}
+        .dm-tip{position:absolute;right:1px;top:4.5px;width:9px;height:9px;border-top:2px solid var(--cool);border-right:2px solid var(--cool);transform:rotate(45deg);animation:dm-in .3s ease-out 6s both}
+        .dm-stop{flex:1;min-width:0;text-align:center;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .dm-stop b{color:var(--text);font-weight:600;margin-right:6px}
+        .dm-dot{position:absolute;top:4px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--cool);animation:dm-in .3s ease-out both}
+        .dm-dot.key{top:2px;width:14px;height:14px;margin-left:-7px;box-shadow:0 0 0 4px rgba(86,180,233,.28)}
+        .dm-dot.none{background:#1b1e22;border:2px solid var(--cool)}
+        .dm-gap{position:absolute;top:0;height:18px;transform:translateX(-50%);padding:0 9px;border-radius:9px;background:#1b1e22;border:1px solid var(--line);font-size:11px;line-height:16px;color:var(--text);white-space:nowrap;animation:dm-in .3s ease-out both}
+        @keyframes dm-draw{from{transform:scaleX(0)}}
+        @keyframes dm-in{from{opacity:0}}
+        /* reading: a running bar at the top and a note at the bottom */
+        .dm-bar{position:absolute;left:0;right:0;top:0;height:3px;z-index:10002;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .3s}
+        .dm-bar.busy{opacity:1}
+        .dm-bar i{position:absolute;top:0;height:3px;width:28%;background:linear-gradient(90deg,transparent,var(--text),transparent);animation:dm-run 1.2s ease-in-out infinite}
+        @keyframes dm-run{0%{left:-28%}100%{left:100%}}
+        .dm-msg{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;z-index:10002;font-size:13px;color:var(--muted);padding:6px 11px;display:none;max-width:min(520px,calc(100% - 24px));background:var(--glass)}
+        .dm-msg.err{color:#e69f00;user-select:text}
+        @media (prefers-reduced-motion:reduce){.dm-ln,.dm-tip,.dm-dot,.dm-gap{animation:none}.dm-bar i{animation:none;left:0;width:100%}}
+        `;
+        // the map's own controls live in the map widget's shadow root: the same glass there, and its
+        // box-select button, not used here, hidden
+        const MAP_CSS = `button[aria-label='Select BBox']{display:none!important}
+        .maplibregl-ctrl-group{border:1px solid rgba(255,255,255,.12)!important;box-shadow:0 6px 22px rgba(0,0,0,.35)!important;border-radius:10px!important;background:rgba(26,29,33,.92)!important}
+        .maplibregl-ctrl-group button+button{border-top-color:rgba(255,255,255,.12)!important}
+        .maplibregl-ctrl button .maplibregl-ctrl-icon{filter:invert(1)}
+        .maplibregl-ctrl-scale{background:rgba(26,29,33,.8)!important;color:#e6e9ec!important;border-color:#9ba5af!important;font:11px/1.4 "Instrument Sans",ui-sans-serif,system-ui,sans-serif!important}
+        .maplibregl-ctrl-attrib{background:rgba(26,29,33,.8)!important;color:#9ba5af!important;font:11px/1.6 "Instrument Sans",ui-sans-serif,system-ui,sans-serif!important}
+        .maplibregl-ctrl-attrib a{color:#9ba5af!important}
+        .maplibregl-ctrl-attrib-button{filter:invert(1)}
+        .lonboard-tooltip{background:#23272c!important;color:#e6e9ec!important;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:6px 10px!important;margin:10px 0 0 12px;box-shadow:0 4px 14px rgba(0,0,0,.35)!important;font:12.5px/1.45 "Instrument Sans",ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+        .lonboard-tooltip *{background:transparent!important;border:0!important;color:#e6e9ec!important}
+        .lonboard-tooltip table{border-spacing:0}
+        .lonboard-tooltip td{padding:1px 0!important}
+        .lonboard-tooltip td:first-child{color:#9ba5af!important;padding-right:12px!important}
+        .lonboard-tooltip tr:first-child td:last-child{font-weight:600}`;
+        const el_ = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
+        // "5 months", "10 years 8 months": the time between two pictures
+        const span = (days) => {
+          if (days < 45) return days + (days === 1 ? " day" : " days");
+          const m = Math.round(days / 30.44), y = Math.floor(m / 12), r = m % 12;
+          const n = (v, w) => v + " " + w + (v === 1 ? "" : "s");
+          return y ? n(y, "year") + (r ? " " + n(r, "month") : "") : n(m, "month");
+        };
         function render({ model, el }) {
           const L = JSON.parse(model.get("legend"));
-          let css = document.getElementById("dm-fit-css");
-          if (!css) {
-            css = document.createElement("style"); css.id = "dm-fit-css";
-            css.textContent = HIDE.map((t) => "html." + FIT + " [data-testid='" + t + "']").join(",") +
-              ",html." + FIT + " div[class*='top-[25vh]']{display:none!important}html." + FIT + "{overflow:hidden}" +
-              ".dm-pane{position:relative}.dm-pane.dm-fit{position:fixed!important;inset:0;z-index:9999;margin:0;" +
-              "padding:0;max-width:none;background:#111}";
-            document.head.appendChild(css);
+          if (!document.getElementById("dm-fit-font")) {
+            const f = el_("link"); f.id = "dm-fit-font"; f.rel = "stylesheet"; f.href = FONTS; document.head.appendChild(f);
           }
+          let css = document.getElementById("dm-fit-css");
+          if (!css) { css = el_("style"); css.id = "dm-fit-css"; document.head.appendChild(css); }
+          css.textContent = CSS;
           // the pane is the nearest element above this widget that also holds the map widget
           const host = el.getRootNode().host || el;
           let pane = host.parentElement;
           while (pane && pane.parentElement && pane.querySelectorAll("marimo-anywidget").length < 2) pane = pane.parentElement;
           pane.classList.add("dm-pane");
-          const box = document.createElement("div");
-          box.style.cssText = "position:absolute;left:12px;bottom:12px;z-index:10000;background:rgba(20,20,24,.88);" +
-            "color:#eee;font:12px/1.35 system-ui,sans-serif;padding:10px 12px;border-radius:6px;width:380px";
-          const bar = L.ramp.map((c) => "<i style='flex:1;background:" + c + "'></i>").join("");
-          const ticks = L.years.map((y) => "<span style='position:absolute;left:" + (100 * y[1] / L.ramp.length) +
-            "%'>" + y[0] + "</span>").join("");
-          box.innerHTML = "<div style='font-weight:600;margin-bottom:6px'>" + L.title + "</div>" +
-            "<div style='display:flex;height:12px'>" + bar + "</div>" +
-            "<div style='position:relative;height:16px;font-size:11px'>" + ticks + "</div>" +
-            "<div style='color:#bbb;margin-top:4px'>" + L.note + "</div>" +
-            "<div data-k='shown' style='color:#eee;margin-top:4px'></div>" +
-            "<div style='margin-top:8px;display:flex;gap:6px;flex-wrap:wrap'>" +
-            "<button data-k='s'>Space: color picture</button><button data-k='b'>B: earliest picture</button>" +
-            "<button data-k='f'>F: full screen</button></div>";
-          box.querySelectorAll("button").forEach((b) => { b.style.cssText =
-            "background:#333;color:#eee;border:0;border-radius:4px;padding:3px 8px;font:11px system-ui;cursor:pointer"; });
-          pane.appendChild(box);
-          // the pictures for the last click: a strip across the top, as wide as the window
-          const pics = document.createElement("div");
-          pics.style.cssText = "position:absolute;left:0;right:0;top:0;z-index:10001;background:rgba(20,20,24,.94);" +
-            "color:#eee;font:12px/1.35 system-ui,sans-serif;padding:8px 10px 10px;display:none;box-sizing:border-box";
-          // the pictures are square; on a short window they are cut top and bottom so some map stays below them
-          const TALL = "height:min(calc((100vw - 36px) / 3), 62vh)";
-          pane.appendChild(pics);
+
+          // ---- the legend card: the area dug each month as bars over the color ramp, then the switches ----
+          const N = L.ramp.length, W = 274, H = 50, bw = W / N;
+          const top = Math.max(...L.sure.map((v, i) => v + L.faint[i]), 0.01);
+          const monthOf = (i) => { const k = L.start[1] - 1 + i; return MON[k % 12] + " " + (L.start[0] + Math.floor(k / 12)); };
+          let bars = "";
+          for (let i = 0; i < N; i++) {
+            const hf = H * L.faint[i] / top, hs = H * L.sure[i] / top, x = (i * bw).toFixed(2), w = (bw + 0.15).toFixed(2);
+            const tip = "<title>" + monthOf(i) + ": " + L.sure[i].toFixed(1) + " ha dated to the month</title>";
+            if (hf > 0.05) bars += "<rect class='f' data-i='" + i + "' x='" + x + "' y='" + (H - hf).toFixed(2) + "' width='" + w + "' height='" + hf.toFixed(2) + "'>" + tip + "</rect>";
+            if (hs > 0.05) bars += "<rect class='s' data-i='" + i + "' x='" + x + "' y='" + (H - hf - hs).toFixed(2) + "' width='" + w + "' height='" + hs.toFixed(2) + "'>" + tip + "</rect>";
+          }
+          const ticks = L.years.map((y, k) => "<i style='left:" + (100 * y[1] / N) + "%'></i>" +
+            (k % 2 === 0 ? "<span style='left:" + (100 * y[1] / N) + "%'>" + y[0] + "</span>" : "")).join("");
+          const strip = L.ramp.map((c) => "<i style='background:" + c + "'></i>").join("");
+          const card = el_("div", "dm-ui dm-card dm-glass",
+            "<div class='dm-hd' title='fold or open this card'><span class='t'>" + L.title + "</span>" +
+            "<i class='dm-hramp dm-ramp'>" + strip + "</i><button class='dm-cb'>" + CHEV + "</button></div>" +
+            "<div class='dm-body'>" +
+            "<div class='dm-yr'><b>" + L.total + "</b><span>hectares dug<br>" + L.place + "<br>" + L.span + "</span></div>" +
+            "<div class='dm-cap'><span>Hectares dug each month</span><span>most: <em>" + L.peak + "</em></span></div>" +
+            "<svg class='dm-bars' viewBox='0 0 " + W + " " + H + "' preserveAspectRatio='none'>" + bars + "</svg>" +
+            "<div class='dm-rampw'><div class='dm-ramp'>" + strip + "</div><i class='dm-at'></i></div>" +
+            "<div class='dm-ticks'>" + ticks + "</div>" +
+            "<p class='dm-sub dm-more'>" + L.note + "</p>" +
+            "<div class='dm-rows'>" +
+            "<div class='dm-row'><span class='dm-lab'>Show</span><div class='dm-seg' data-k='s'><button data-v='0'>Dig dates</button>" +
+            "<button data-v='1'>Color picture</button></div><kbd>Space</kbd></div>" +
+            "<div class='dm-row'><span class='dm-lab'>Pass</span><div class='dm-seg' data-k='b'><button data-v='latest'>Latest</button>" +
+            "<button data-v='earliest'>Earliest</button></div><kbd>B</kbd></div>" +
+            "<p class='dm-sub dm-more' data-k='shown' style='margin:0'></p>" +
+            "<div class='dm-row dm-more' style='margin-top:2px'><button class='dm-btn' data-k='f'>Full screen <kbd>F</kbd></button>" +
+            "<button class='dm-btn' data-k='src'>Sources</button></div>" +
+            "<p class='dm-sub dm-more' data-k='srcs' style='display:none'>" + L.sources + "</p>" +
+            "</div></div>");
+          pane.appendChild(card);
+          const q = (k) => card.querySelector("[data-k='" + k + "']");
+          // The card folds by a click on its head, and by itself while the pictures are up (it opens again as
+          // it was when they are put away). Only a fold made with no pictures up is remembered.
+          let folded = false, picsUp = false;
+          try { folded = localStorage.getItem("dm-fold") === "1"; } catch (e) {}
+          card.classList.toggle("collapsed", folded);
+          card.querySelector(".dm-hd").onclick = () => {
+            const on = card.classList.toggle("collapsed");
+            if (picsUp) return;
+            folded = on;
+            try { localStorage.setItem("dm-fold", on ? "1" : "0"); } catch (e) {}
+          };
+          q("src").onclick = (e) => {
+            const on = q("srcs").style.display === "none";
+            q("srcs").style.display = on ? "block" : "none"; e.currentTarget.classList.toggle("on", on); e.currentTarget.blur();
+          };
+          // the month (or the year, when the month is not clear) of the spot clicked, lit in the bars and on the ramp
+          const mark = (P) => {
+            card.querySelectorAll(".dm-bars rect.hit").forEach((r) => r.classList.remove("hit"));
+            const at = card.querySelector(".dm-at");
+            if (!P || !P.steps) { at.style.display = "none"; return; }
+            const [a, b] = P.steps;
+            card.querySelectorAll(".dm-bars rect." + (P.sure ? "s" : "f")).forEach((r) => { const i = +r.dataset.i; if (i >= a && i <= b) r.classList.add("hit"); });
+            at.style.cssText = "display:block;left:" + (100 * a / N) + "%;width:" + (100 * (b - a + 1) / N) + "%";
+          };
+
+          // ---- the pictures for the last click ----
+          const pics = el_("div", "dm-ui dm-pics dm-glass");
+          const bar = el_("div", "dm-bar", "<i></i>");
+          const msg = el_("div", "dm-ui dm-msg dm-glass");
+          pane.append(pics, bar, msg);
           const showPics = () => {
             const raw = model.get("panel");
-            if (!raw) { pics.style.display = "none"; return; }
-            const P = JSON.parse(raw);
-            const frames = (P.frames || []).map((f) => "<div style='flex:1;min-width:0'>" +
-              "<div style='margin-bottom:3px'><b>" + f.label + "</b>" + (f.date ? " &middot; " + f.date : "") + "</div>" +
-              (f.src ? "<img src='" + f.src + "' style='display:block;width:100%;" + TALL + ";object-fit:cover;border-radius:3px'>"
-                     : "<div style='" + TALL + ";display:flex;align-items:center;justify-content:center;" +
-                       "background:#2a2a30;color:#aaa;border-radius:3px;padding:8px;text-align:center'>No clear picture yet</div>") +
-              "</div>").join("");
-            pics.innerHTML = "<div style='display:flex;align-items:baseline;gap:12px;margin-bottom:6px'>" +
-              "<div style='font-weight:600;font-size:13px;flex:1'>" + P.title + "</div>" +
-              "<button style='background:#333;color:#eee;border:0;border-radius:4px;padding:2px 8px;" +
-              "font:11px system-ui;cursor:pointer'>Clear</button></div>" +
-              (frames ? "<div style='display:flex;gap:8px'>" + frames + "</div>" : "") +
-              (P.note ? "<div style='color:#bbb;margin-top:6px'>" + P.note + "</div>" : "");
+            const P = raw ? JSON.parse(raw) : null;
+            bar.classList.toggle("busy", !!(P && P.loading));
+            msg.classList.toggle("err", !!(P && P.error));
+            msg.textContent = P && P.loading ? "Reading the Sentinel-2 passes for this spot" : P && P.error ? P.error : "";
+            msg.style.display = msg.textContent ? "block" : "none";
+            mark(P);
+            const up = !!(P && P.frames);
+            card.classList.toggle("tight", up);
+            if (up !== picsUp) { picsUp = up; card.classList.toggle("collapsed", up || folded); }
+            if (!P || !P.frames) { pics.style.display = "none"; pics.innerHTML = ""; return; }
+            const n = P.frames.length;
+            const frames = P.frames.map((f) => f.src ? "<img src='" + f.src + "' alt='" + f.label + ", " + f.date + "'>"
+              : "<div class='dm-none'>No clear picture yet</div>").join("");
+            // a stop under the middle of each picture; between two dated pictures, the time from one to the next
+            const at = (k) => "calc((100% + 8px) * " + (k + 0.5) + " / " + n + " - 4px)";
+            let guide = "<div class='dm-trk'><i class='dm-ln0'></i><i class='dm-ln'></i></div><i class='dm-tip'></i>";
+            P.frames.forEach((f, k) => {
+              guide += "<i class='dm-dot" + (f.key ? " key" : "") + (f.src ? "" : " none") + "' style='left:" + at(k) + ";animation-delay:" + (6 * (k + 0.5) / n).toFixed(2) + "s'></i>";
+              const g = P.frames[k + 1];
+              if (g && f.day && g.day) guide += "<span class='dm-gap' style='left:" + at(k + 0.5) + ";animation-delay:" + (6 * (k + 1) / n).toFixed(2) + "s'>" + span(g.day - f.day) + " later</span>";
+            });
+            guide += P.frames.map((f) => "<div class='dm-stop'><b>" + f.label + "</b>" + (f.date || "no picture") + "</div>").join("");
+            pics.innerHTML = "<div class='dm-ph'><div class='dm-yr'>" + (P.big ? "<b>" + P.big + "</b>" : "") +
+              "<span><em>" + P.sub + "</em><br>" + P.note + "</span></div>" +
+              "<button class='dm-btn' title='put the pictures away (a click on the map below them does the same)'>Clear</button></div>" +
+              "<div class='dm-frames'>" + frames + "</div><div class='dm-guide'>" + guide + "</div>";
             // Clear empties the panel on the Python side too, which also takes the ring off the map
             pics.querySelector("button").onclick = () => { model.set("panel", ""); model.save_changes(); };
             pics.style.display = "block";
           };
           model.on("change:panel", showPics);
           showPics();
-          // the map's own box-select button is not used here; it lives in the map widget's shadow root
-          const hideBox = () => pane.querySelectorAll("marimo-anywidget").forEach((w) => {
-            if (!w.shadowRoot || w.shadowRoot.querySelector("#dm-no-bbox")) return;
-            const st = document.createElement("style"); st.id = "dm-no-bbox";
-            st.textContent = "button[aria-label='Select BBox']{display:none!important}";
+          const styleMap = () => pane.querySelectorAll("marimo-anywidget").forEach((w) => {
+            if (!w.shadowRoot || w.shadowRoot.querySelector("#dm-map-css")) return;
+            const st = el_("style"); st.id = "dm-map-css"; st.textContent = MAP_CSS;
             w.shadowRoot.appendChild(st);
           });
-          hideBox();
-          const hideTimer = setInterval(hideBox, 500);
-          setTimeout(() => clearInterval(hideTimer), 20000);
+          styleMap();
+          const styleTimer = setInterval(styleMap, 500);
+          setTimeout(() => clearInterval(styleTimer), 20000);
           const resize = () => setTimeout(() => window.dispatchEvent(new Event("resize")), 40);
-          let fit = false;
           const setFit = (on) => {
-            fit = on;
             pane.classList.toggle("dm-fit", on);
             document.documentElement.classList.toggle(FIT, on);
             resize();
@@ -347,41 +518,38 @@ def _(anywidget, traitlets):
           // Two switches that do not touch each other. Space: the gray backdrop with the dig colors on it, or
           // the same pass in color with nothing on it. B: the latest whole pass or the earliest. The map itself
           // is redrawn on the Python side.
-          const space = () => { model.set("in_color", !model.get("in_color")); model.save_changes(); };
-          const flipB = () => { model.set("which", model.get("which") === "latest" ? "earliest" : "latest"); model.save_changes(); };
+          const setColor = (on) => { model.set("in_color", on); model.save_changes(); };
+          const setWhich = (v) => { model.set("which", v); model.save_changes(); };
           const showState = () => {
-            box.querySelector("[data-k='shown']").textContent = "Backdrop: " + model.get("shown") + ".";
-            const on = "#5b6ee1", off = "#333";
-            const color = model.get("in_color"), early = model.get("which") === "earliest";
-            box.querySelector("[data-k='s']").style.background = color ? on : off;
-            box.querySelector("[data-k='s']").textContent = color ? "Space: dig colors" : "Space: color picture";
-            box.querySelector("[data-k='b']").style.background = early ? on : off;
-            box.querySelector("[data-k='b']").textContent = early ? "B: latest picture" : "B: earliest picture";
+            q("shown").textContent = "Backdrop: " + model.get("shown") + ".";
+            const color = model.get("in_color") ? "1" : "0", which = model.get("which");
+            q("s").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === color));
+            q("b").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === which));
           };
           model.on("change:which", showState); model.on("change:in_color", showState); model.on("change:shown", showState);
           showState();
           // blur after a click, or Space would press the focused button a second time
-          box.querySelector("[data-k='s']").onclick = (e) => { e.currentTarget.blur(); space(); };
-          box.querySelector("[data-k='b']").onclick = (e) => { e.currentTarget.blur(); flipB(); };
+          q("s").querySelectorAll("button").forEach((b) => { b.onclick = () => { b.blur(); setColor(b.dataset.v === "1"); }; });
+          q("b").querySelectorAll("button").forEach((b) => { b.onclick = () => { b.blur(); setWhich(b.dataset.v); }; });
+          q("f").onclick = (e) => { e.currentTarget.blur(); full(); };
           const onKey = (e) => {
             if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable) return;
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (e.key === "f" || e.key === "F") full();
-            if (e.key === " ") { e.preventDefault(); space(); }
-            if (e.key === "b" || e.key === "B") flipB();
+            if (e.key === " ") { e.preventDefault(); setColor(!model.get("in_color")); }
+            if (e.key === "b" || e.key === "B") setWhich(model.get("which") === "latest" ? "earliest" : "latest");
           };
-          box.querySelector("[data-k='f']").onclick = full;
+          const onFull = () => { q("f").classList.toggle("on", !!document.fullscreenElement); resize(); };
           window.addEventListener("keydown", onKey);
-          document.addEventListener("fullscreenchange", resize);
+          document.addEventListener("fullscreenchange", onFull);
           setFit(true);
           return () => {
             window.removeEventListener("keydown", onKey);
-            document.removeEventListener("fullscreenchange", resize);
+            document.removeEventListener("fullscreenchange", onFull);
             document.documentElement.classList.remove(FIT);
             pane.classList.remove("dm-fit");
-            box.remove();
-            clearInterval(hideTimer);
-            pics.remove();
+            clearInterval(styleTimer);
+            card.remove(); pics.remove(); bar.remove(); msg.remove();
             model.off("change:panel", showPics);
             model.off("change:which", showState); model.off("change:in_color", showState); model.off("change:shown", showState);
           };
@@ -392,10 +560,9 @@ def _(anywidget, traitlets):
 
 
 @app.cell
-def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NAME, NavigationControl, RAMP, START, STEPS, ScaleControl,
-      ScatterplotLayer,
-      SolidPolygonLayer, backdrops, colors, corners, day, gpd, json, meta, mo, pictures, pixels,
-      shapely, sure):
+def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NavigationControl, PLACE, RAMP, START, STEPS, ScaleControl,
+      ScatterplotLayer, SolidPolygonLayer, backdrops, colors, corners, gpd, json, known, meta, mo, month_of, np,
+      pictures, pixels, shapely, steps):
     # Every layer is on the map from the start and only a `visible` flag is flipped, so a swap is a redraw of
     # what the browser already holds (taking a layer off and putting it back sends its data again, and the dig
     # colors would arrive after the backdrop). The color pictures lie over the dig colors, so Space is one flag
@@ -407,18 +574,29 @@ def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NAME, NavigationContro
     _stack = [_under["latest", False], _under["earliest", False], _dug, _under["latest", True], _under["earliest", True]]
     dig_map = Map(_stack, basemap=MaplibreBasemap(mode="overlaid", style=CartoStyle.DarkMatter),
                   view_state={"longitude": meta["lon"], "latitude": meta["lat"], "zoom": 13.2}, height="100vh",
-                  show_side_panel=False,  # the pictures panel carries the dig date
+                  show_side_panel=False, show_tooltip=True,  # a hover says when; a click brings the pictures
                   # made here, not left to the default: the default controls are made once at import and a second
                   # browser session cannot find them. No full-screen control: F does that for the whole pane.
                   controls=(NavigationControl(), ScaleControl(position="bottom-right")))  # the legend has the bottom left
+    # the legend's bars: hectares dug in each month (a pixel is 0.01 ha). Ground with a year but no clear month
+    # is spread evenly over the months of its year and drawn fainter, as it is on the map.
+    _mon = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    _name = lambda i: f"{_mon[(START[1] - 1 + i) % 12]} {START[0] + (START[1] - 1 + i) // 12}"
+    _year = (START[1] - 1 + np.arange(STEPS)) // 12  # the year each step falls in, counted from START's
+    _sure = np.bincount(steps[known], minlength=STEPS) * 0.01
+    _by_year = np.bincount(_year[steps[~known]], minlength=_year.max() + 1) * 0.01
+    _faint = _by_year[_year] / np.bincount(_year)[_year]
     _legend = {
-        "title": f"{NAME}: when the ground was dug",
+        "title": "When the ground was dug", "place": PLACE, "start": list(START),
+        "total": f"{_sure.sum() + _faint.sum():,.0f}", "span": f"{_name(0)} to {_name(STEPS - 1)}",
+        "peak": f"{_sure.max():.0f} ha, {_name(int(_sure.argmax()))}",
+        "sure": [round(float(v), 2) for v in _sure], "faint": [round(float(v), 2) for v in _faint],
         "ramp": ["#%02x%02x%02x" % tuple(int(v) for v in c) for c in RAMP],
         "years": [[y, 12 * (y - START[0]) - (START[1] - 1)] for y in range(START[0] + (START[1] > 1), START[0] + 1 + (STEPS + START[1] - 2) // 12)],
-        "note": f"One step per month, from {'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()[START[1] - 1]} {START[0]}. Where: our own runs of the weights "
-                f"for Aug 2015 to Jul 2017 and for 2026, published yearly embeddings for 2018 to 2025. Month: Sentinel-2 passes. Fainter pixels ({1 - sure[day > 0].mean():.0%}) have a year "
-                f"but no clear month. "
-                f"Click anywhere for pictures before, during and after; click Clear or the map below them to put them away.",
+        "note": f"One color step per month. Fainter, on the map and in the bars: the {1 - known.mean():.0%} of dug ground "
+                f"with a year but no clear month. Click the map for pictures before, during and after.",
+        "sources": "Where: our own runs of the weights for Aug 2015 to Jul 2017 and for 2026, published yearly "
+                   "embeddings for 2018 to 2025. Month: every clear Sentinel-2 pass. Pictures: Sentinel-2, 10 m.",
     }
     _fit = Fit(legend=json.dumps(_legend), shown=backdrops["latest", False][1])
 
@@ -438,16 +616,19 @@ def _(BitmapLayer, CartoStyle, Fit, Map, MaplibreBasemap, NAME, NavigationContro
         if _fit.panel:  # the pictures are up: a click on the map below them puts them away
             _fit.panel = ""
             return
-        _fit.panel = json.dumps({"title": "Reading the pictures..."})
+        _fit.panel = json.dumps({"loading": True})
         try:
             _p = pictures(*lonlat)
-        except Exception as e:  # shown in the panel, since a callback has nowhere else to report
-            _p = {"title": f"Could not read the pictures: {e}"}
+        except Exception as e:  # shown on the map, since a callback has nowhere else to report
+            _p = {"error": f"Could not read the pictures: {e}"}
+        if _p and _p.get("dug"):  # where the dig date sits on the legend: its month, or its whole year
+            _s = int(np.clip(month_of(_p["dug"]), 0, STEPS - 1))
+            _p["steps"] = [_s, _s] if _p["sure"] else [int(v) for v in np.nonzero(_year == _year[_s])[0][[0, -1]]]
         _fit.panel = json.dumps(_p) if _p else ""
-        if _p:  # a ring on the map at the spot clicked
+        if _p and "frames" in _p:  # a ring on the map at the spot clicked
             _spot = gpd.GeoDataFrame(geometry=[shapely.Point(*lonlat)], crs="EPSG:4326")
             _ring[:] = [ScatterplotLayer.from_geopandas(
-                _spot, filled=False, stroked=True, get_line_color=[0, 229, 255], get_radius=60,
+                _spot, filled=False, stroked=True, get_line_color=[86, 180, 233], get_radius=60,
                 line_width_min_pixels=2)]
             dig_map.layers = _stack + _ring
 
