@@ -1761,11 +1761,20 @@ the 27,500 that get a month fall before August 2016. Two sites clicked in the ma
 on November 16 2015, graded dirt on April 21 2016, a building now), one dated January 2016 (a field on September
 14 2015, dirt on April 14 2016, houses now).
 
-About 6,200 pixels are dated November 13 2015, the first pass with three clear looks before it. That date is
-not reliable. Of the sites looked at, one was a real clearing between August and November 2015; another was
-woods in leaf in August and the same woods bare in November, built on only later. With three summer pictures
-before it and nothing else, leaf fall in woods reads as the ground opening. The where holds for these pixels;
-the month does not on wooded ground. Not fixed.
+About 6,200 pixels are dated November 13 2015, the first pass with three clear looks before it. Two of those
+sites were looked at first: one a real clearing between August and November 2015, the other woods in leaf in
+August and bare in November, built on only later, which suggested leaf fall was being read as a dig. Measured
+over all 6,246 pixels, that second kind is rare. Relative greenness (already set against never-lit green ground
+pass by pass, which sits at 0.99 through that winter, woods and grass alike):
+
+- 92% of them are open the next summer (under 0.5 over the clear passes of mid May to mid October 2016). Their
+  median goes 0.99 in August and September 2015, 0.19 in November and December 2015, 0.18 in January and
+  February 2016, 0.13 in summer 2016; 93% are already under 0.5 in November and December 2015.
+- 3% (about 190 pixels) are green again in summer 2016, so their date is wrong; 5% sit in between.
+
+So the November 2015 date holds for about nine in ten of these pixels, in the sense the pictures can give it:
+green through September 14 2015, open by November 13 and open from then on. About 60 hectares opened in those
+two months. The few that are green again the next summer are not yet taken off.
 
 **A cloud the scene mask missed.** The pass of October 14 2025 is thick cloud over the whole box, and the scene
 mask calls 80% of it bare soil. It dated 417 pixels and showed as an all-white picture in the click panel.
