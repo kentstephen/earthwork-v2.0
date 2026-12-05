@@ -62,8 +62,9 @@ def series(name, first):
 
 def date_pixels(name):
     first = np.load(f"data/sites/{name}/area_years.npz")["first"].copy()
-    for f in sorted(glob.glob(f"data/sites/{name}/now_*.npz")):  # our own years past the published ones (box_now.py)
-        first[(first == 0) & np.load(f)["lit"]] = int(os.path.basename(f)[4:8])
+    for f in sorted(glob.glob(f"data/sites/{name}/now_*.npz")):  # our own years outside the published ones (box_now.py)
+        y = int(os.path.basename(f)[4:8])
+        first[((first == 0) | (first > y)) & np.load(f)["lit"]] = y  # the earliest year a pixel lit is kept
     lit = first > 0
     rel, t = series(name, first)
     year = first[lit]

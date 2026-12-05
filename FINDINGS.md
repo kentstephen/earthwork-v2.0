@@ -1714,8 +1714,25 @@ each gets our own inputs to December 1 2026, Landsat Level-1 windows (`run_box_l
 The published 2025 used all three sensors in all 12 periods here; ours has radar in 11 of 12. `box_now.py` scores
 published 2025 against ours and stitches the squares. With the first 14 squares done, 1.1% of the ground lit, and
 the outer 320 m of squares lit no more than their middles (1.0% against 1.4%), so the seams add no false alarms
-there. The remaining squares, the null check (ours 2025 against published 2025) and the months for 2026 are not
-done at the time of writing.
+there. With all 42 squares done: 1.2% lit (8,244 pixels), the same 1.2% with radar left out on our side, middles
+of squares 0.9% and the outer 320 m 1.3%. Of those pixels 4,440 had not lit in any published year and join the
+map as 2026; 77% of them get a month. Over the whole box 84,691 pixels are lit in some year and 80% get a month
+(402 passes, January 2017 to December 3 2026). The share of dated pixels whose month falls inside the year the
+map gives them is 57% for 2025 and 56% for 2026, the lowest of the nine years (2020 is 92%). The null check (ours
+2025 against published 2025) is not done, and no dig month here has been checked against a picture strip.
+
+**Pictures on a click.** In `dig_months_map.py` a click anywhere on the map shows three Sentinel-2 pictures of
+that spot, 800 m across: the nearest clear pass 45 days to 14 months before the dig date, the first clear pass at
+or after it, and the most recent clear pass. They are read from the passes on disk at the moment of the click
+(about 4 s the first time). A click within 40 m of dug ground counts as that ground. The windows are choices made
+here, not tested ones.
+
+**The year before the published ones.** Started: our own August 2015 to July 2016 and August 2016 to July 2017
+for all 42 squares (`run_box_inputs.sh`), to be scored against each other without radar (`box_now.py <box> 2017p
+2016p`). Sentinel-2 fills all 12 periods of the first year, radar 4 of 12, and Landsat Level-1 is in the bucket
+for all 12. `dig_months.py` keeps the earliest year a pixel lit, so these join the map as 2017. The earliest dig
+year this can give is August 2016 to July 2017, since Sentinel-2 begins in August 2015 and a dig needs a year
+before it. No result at the time of writing.
 
 ## 8. Open problems
 
